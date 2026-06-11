@@ -1,0 +1,182 @@
+/* ── CSS custom properties (Telegram theme + brand) ─────────────────────────── */
+:root {
+  --tg-bg: #ffffff;
+  --tg-text: #000000;
+  --tg-hint: #999999;
+  --accent: #10b981;
+  --tg-button: #2481cc;
+  --tg-button-text: #ffffff;
+  --tg-secondary-bg: #f1f1f1;
+  --accent: #10b981;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--tg-bg);
+  color: var(--tg-text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Layout ─────────────────────────────────────────────────────────────────── */
+.content { padding-bottom: 70px; }
+.screen { padding: 16px; max-width: 600px; margin: 0 auto; }
+.screen-title { font-size: 22px; font-weight: bold; margin-bottom: 16px; }
+
+/* ── Cards ──────────────────────────────────────────────────────────────────── */
+.card { background: var(--tg-secondary-bg); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+
+/* ── Buttons ────────────────────────────────────────────────────────────────── */
+.btn { padding: 12px 20px; border-radius: 10px; border: none; cursor: pointer; font-size: 16px; font-weight: 600; transition: opacity 0.15s; }
+.btn:active { opacity: 0.75; }
+.btn-primary { background: var(--accent); color: #fff; width: 100%; }
+.btn-secondary { background: var(--tg-secondary-bg); color: var(--tg-text); }
+
+/* ── Bottom tab bar (handles up to 7 items) ─────────────────────────────────── */
+.tab-bar { display: flex; position: fixed; bottom: 0; left: 0; right: 0; background: var(--tg-bg); border-top: 1px solid rgba(127,127,127,0.15); padding: 6px 0 env(safe-area-inset-bottom); z-index: 100; -ms-overflow-style: none; scrollbar-width: none; }
+.tab-bar::-webkit-scrollbar { display: none; }
+.tab-item { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; padding: 6px 2px; }
+.tab-item .icon { font-size: 20px; }
+.tab-item .label { font-size: 9px; color: var(--tg-hint); white-space: nowrap; }
+.tab-item.active .label { color: var(--accent); }
+
+/* ── Prayer card ────────────────────────────────────────────────────────────── */
+.prayer-card { padding: 14px; }
+.prayer-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.prayer-next-label { font-size: 13px; font-weight: 600; color: var(--accent); }
+.prayer-countdown { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.prayer-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.prayer-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; border-radius: 8px; background: var(--tg-bg); }
+.prayer-cell-next { background: var(--accent); }
+.prayer-cell-next .prayer-name, .prayer-cell-next .prayer-time { color: #fff; }
+.prayer-name { font-size: 10px; color: var(--tg-hint); }
+.prayer-time { font-size: 13px; font-weight: 600; }
+
+/* ── Quests ─────────────────────────────────────────────────────────────────── */
+.quest-card { padding: 14px; }
+.quest-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+.quest-title { font-weight: 600; font-size: 15px; }
+.quest-reward { font-size: 12px; color: var(--accent); white-space: nowrap; }
+.quest-desc { font-size: 13px; color: var(--tg-hint); margin-bottom: 10px; }
+.quest-progress-row { display: flex; align-items: center; gap: 10px; }
+.quest-progress-text { font-size: 12px; color: var(--tg-hint); min-width: 36px; text-align: right; }
+
+/* ── Today screen ───────────────────────────────────────────────────────────── */
+.date-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.date-text { font-size: 16px; font-weight: 600; }
+.greeting { font-size: 13px; color: var(--accent); margin-top: 2px; }
+.progress-bar { height: 6px; background: var(--tg-secondary-bg); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
+.progress-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.4s ease; }
+.habit-row { display: flex; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(127,127,127,0.1); gap: 12px; }
+.habit-row:last-child { border-bottom: none; }
+.habit-icon { font-size: 24px; flex-shrink: 0; }
+.habit-info { flex: 1; }
+.habit-title { font-weight: 600; font-size: 15px; }
+.habit-time { font-size: 12px; color: var(--tg-hint); margin-top: 2px; }
+.habit-check { width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--accent); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+.habit-check.checked { background: var(--accent); border-color: var(--accent); }
+
+/* ── Score screen ───────────────────────────────────────────────────────────── */
+.score-circle { width: 130px; height: 130px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto 24px; }
+.score-number { font-size: 38px; font-weight: bold; color: #fff; }
+.score-label { font-size: 12px; color: rgba(255,255,255,0.8); }
+.stat-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(127,127,127,0.1); }
+.stat-label { color: var(--tg-hint); font-size: 14px; }
+.stat-value { font-weight: 600; }
+
+/* ── Store screen ───────────────────────────────────────────────────────────── */
+.product-card { background: var(--tg-secondary-bg); border-radius: 12px; padding: 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+.product-icon { font-size: 32px; flex-shrink: 0; }
+.product-info { flex: 1; }
+.product-title { font-weight: 600; font-size: 15px; }
+.product-desc { font-size: 12px; color: var(--tg-hint); margin-top: 2px; }
+.product-price { font-weight: bold; color: var(--accent); margin-top: 4px; font-size: 14px; }
+
+/* ── Forms / chips (Habits) ─────────────────────────────────────────────────── */
+.input {
+  width: 100%; padding: 12px 14px; border-radius: 10px; font-size: 15px;
+  background: var(--tg-bg); color: var(--tg-text);
+  border: 1px solid rgba(127,127,127,0.25); outline: none;
+}
+.input:focus { border-color: var(--accent); }
+.field-label { font-size: 12px; font-weight: 600; color: var(--tg-hint); text-transform: uppercase; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  padding: 6px 12px; border-radius: 16px; font-size: 13px; cursor: pointer;
+  background: var(--tg-bg); color: var(--tg-text);
+  border: 1px solid rgba(127,127,127,0.25); user-select: none;
+}
+.chip-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.icon-btn { background: transparent; border: none; cursor: pointer; font-size: 16px; padding: 4px 6px; color: var(--tg-hint); }
+
+/* ── Empty state ────────────────────────────────────────────────────────────── */
+.empty-state { text-align: center; padding: 48px 0; color: var(--tg-hint); }
+.empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+/* ── Loading ────────────────────────────────────────────────────────────────── */
+.loading { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; gap: 16px; }
+.spinner { width: 40px; height: 40px; border: 4px solid var(--tg-secondary-bg); border-top: 4px solid var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Not linked ─────────────────────────────────────────────────────────────── */
+.not-linked { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 32px 24px; text-align: center; gap: 16px; }
+.not-linked-icon { font-size: 64px; }
+.not-linked-title { font-size: 22px; font-weight: bold; }
+.not-linked-desc { color: var(--tg-hint); line-height: 1.5; }
+
+/* ── Browser login ──────────────────────────────────────────────────────────── */
+.browser-login { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; background: var(--tg-bg); }
+.browser-login-card { width: 100%; max-width: 420px; }
+.browser-login-logo { font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 3px; text-align: center; margin-bottom: 20px; }
+.browser-login-title { font-size: 26px; font-weight: 700; text-align: center; margin-bottom: 6px; }
+.browser-login-sub { font-size: 14px; color: var(--tg-hint); text-align: center; margin-bottom: 24px; }
+.btn-google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid rgba(127,127,127,0.25); background: var(--tg-bg); color: var(--tg-text); font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+.btn-google:active { opacity: 0.75; }
+.btn-google:disabled { opacity: 0.5; cursor: default; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--tg-hint); font-size: 13px; }
+.divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: rgba(127,127,127,0.2); }
+.login-form { display: flex; flex-direction: column; gap: 12px; }
+.login-input { width: 100%; padding: 12px 14px; border-radius: 10px; font-size: 15px; background: var(--tg-bg); color: var(--tg-text); border: 1px solid rgba(127,127,127,0.25); outline: none; }
+.login-input:focus { border-color: var(--accent); }
+.login-error { font-size: 13px; color: #ef4444; text-align: center; }
+.login-toggle { font-size: 14px; color: var(--tg-hint); text-align: center; margin-top: 20px; }
+.login-toggle-btn { background: none; border: none; color: var(--accent); font-weight: 600; cursor: pointer; font-size: 14px; padding: 0; }
+.login-notice { font-size: 12px; color: var(--tg-hint); text-align: center; margin-top: 28px; padding-top: 16px; border-top: 1px solid rgba(127,127,127,0.15); line-height: 1.4; }
+
+/* ── Section label (shared) ─────────────────────────────────────────────────── */
+.section-label { font-size: 11px; font-weight: 700; color: var(--tg-hint); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; margin-top: 4px; }
+
+/* ── Mode banner (sick/vacation) ────────────────────────────────────────────── */
+.mode-banner { background: rgba(96,165,250,0.12); border: 1px solid #60a5fa; border-radius: 8px; color: #60a5fa; font-size: 13px; padding: 10px 14px; margin-bottom: 12px; }
+
+/* ── Form error ─────────────────────────────────────────────────────────────── */
+.form-error { color: #ef4444; font-size: 13px; margin-top: 6px; }
+
+/* ── Analytics heatmap ──────────────────────────────────────────────────────── */
+.heatmap-card { padding: 14px; }
+.heatmap-grid { display: flex; flex-wrap: wrap; gap: 3px; }
+.heatmap-cell { width: 11px; height: 11px; border-radius: 2px; background: var(--tg-secondary-bg); flex-shrink: 0; }
+.heatmap-legend { display: flex; align-items: center; gap: 4px; margin-top: 10px; justify-content: flex-end; }
+
+/* ── Social ─────────────────────────────────────────────────────────────────── */
+.group-card { padding: 14px; }
+.group-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+.group-name { font-weight: 600; font-size: 15px; }
+.group-meta { font-size: 12px; color: var(--tg-hint); margin-top: 2px; }
+.leave-btn { color: var(--tg-hint); font-size: 14px; }
+.group-code-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.group-code { font-family: monospace; font-size: 16px; font-weight: bold; color: var(--accent); letter-spacing: 2px; flex: 1; }
+.empty-social { display: flex; align-items: center; gap: 12px; padding: 16px; font-size: 14px; color: var(--tg-hint); flex-wrap: wrap; }
+.empty-social span { font-size: 24px; }
+
+/* ── Modal overlay ──────────────────────────────────────────────────────────── */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 300; display: flex; align-items: flex-end; }
+.modal-box { background: var(--tg-bg); border-radius: 20px 20px 0 0; padding: 24px; width: 100%; max-height: 80vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.modal-title { font-size: 18px; font-weight: 700; }
+
+/* ── Toast ──────────────────────────────────────────────────────────────────── */
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 14px; z-index: 200; white-space: nowrap; animation: fadeInOut 2.5s ease-in-out forwards; }
+@keyframes fadeInOut { 0%{opacity:0;transform:translateX(-50%) translateY(8px)} 15%{opacity:1;transform:translateX(-50%) translateY(0)} 75%{opacity:1} 100%{opacity:0} }
+

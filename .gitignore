@@ -1,0 +1,8 @@
+# Secrets — never commit
+*adminsdk*.json
+*service-account*.json
+firebase.config
+google-services.json
+GoogleService-Info.plist
+.env
+.env.*

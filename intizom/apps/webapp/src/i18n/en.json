@@ -1,0 +1,92 @@
+{
+  "nav": {
+    "today": "Today", "habits": "Habits", "quests": "Quests", "plan": "Plan",
+    "score": "Score", "store": "Store", "analytics": "Analytics",
+    "social": "Social", "profile": "Profile"
+  },
+  "today": {
+    "title": "Today", "greeting": "Assalamu Alaykum, {{name}}",
+    "greetingDefault": "Assalamu Alaykum",
+    "completed": "completed", "noHabits": "No habits scheduled for today.",
+    "prayerAnchored": "🕌 Prayer", "morning": "🌅 Morning", "afternoon": "☀️ Afternoon",
+    "evening": "🌙 Evening", "anytime": "📋 Anytime", "markDone": "Mark as done",
+    "updateFailed": "Update failed", "unmarked": "Unmarked",
+    "sickActive": "❄️ Sick Mode Active — scoring & streaks are frozen.",
+    "vacationActive": "✈️ Vacation Mode Active — scoring & streaks are frozen."
+  },
+  "habits": {
+    "title": "My Habits", "add": "+ Add Habit", "save": "Save", "create": "Create",
+    "cancel": "Cancel", "noHabits": "No habits yet. Add your first one.",
+    "titlePlaceholder": "Habit title", "descPlaceholder": "Description (optional)",
+    "category": "Category", "icon": "Icon", "frequency": "Frequency",
+    "daily": "Daily", "weekly": "Weekly", "deleteConfirm": "Delete this habit?",
+    "spiritual": "Spiritual", "health": "Health", "learning": "Learning",
+    "work": "Work", "family": "Family"
+  },
+  "quests": {
+    "title": "Daily Quests", "weekly": "Weekly Challenge",
+    "rewardsNote": "Quest rewards are credited automatically when you complete habits."
+  },
+  "plan": {
+    "title": "Plan", "add": "+ Add Event", "save": "Save", "create": "Create",
+    "cancel": "Cancel", "noEvents": "No upcoming events.",
+    "titlePlaceholder": "Event title", "descPlaceholder": "Description (optional)",
+    "allDay": "All-day event", "deleteConfirm": "Delete this event?"
+  },
+  "score": {
+    "title": "My Score", "thisMonth": "This month",
+    "streak": "🔥 Current streak", "days": "days",
+    "bestStreak": "⚡ Best streak", "totalCompleted": "✅ Total completed",
+    "mercyTokens": "✨ Mercy tokens", "shieldTokens": "🛡️ Shield tokens",
+    "gamification": "GAMIFICATION", "niyatPoints": "⭐ Niyat Points",
+    "baraka": "💎 Baraka", "rank": "🏆 Rank",
+    "monthlyHistory": "MONTHLY HISTORY", "npToNextRank": "NP to next rank"
+  },
+  "store": {
+    "title": "Store", "your_inventory": "Your Inventory",
+    "mercy_tokens": "Mercy Tokens", "shield_tokens": "Shield Tokens",
+    "catalog_title": "Store Catalog", "buy": "Buy", "owned": "Owned",
+    "howItWorks": "Tap Buy → a prefilled message opens in Telegram → send it to complete payment. Items are unlocked after admin confirms."
+  },
+  "analytics": {
+    "title": "Analytics", "heatmap": "90-Day Activity", "categories": "By Category",
+    "monthly": "Monthly Score", "export": "Export Data",
+    "exportCsv": "Download CSV", "exportCsvDesc": "Free — all your completion data",
+    "exportPdf": "Print Report", "exportPdfDesc": "Premium — requires Export Pack",
+    "noData": "Complete some habits to see analytics.",
+    "spiritual": "Spiritual", "health": "Health", "learning": "Learning",
+    "work": "Work", "family": "Family"
+  },
+  "social": {
+    "title": "Social", "family": "Family Circle",
+    "noFamily": "You're not in a Family Circle yet.",
+    "createFamily": "Create Family", "joinFamily": "Join with Code",
+    "members": "members", "challenges": "Friend Challenges",
+    "noChallenges": "No active challenges.", "groups": "Community Groups",
+    "noGroups": "Not in any groups.", "joinGroup": "Join Group",
+    "inviteCode": "Invite code (6 chars)", "join": "Join", "leave": "Leave",
+    "create": "Create", "namePlaceholder": "Group name", "close": "Close",
+    "invalidCode": "Invalid or full group code.", "copyCode": "Copy invite code",
+    "copied": "Copied!", "owner": "Owner", "member": "Member"
+  },
+  "prayer": {
+    "fajr": "Fajr", "sunrise": "Sunrise", "dhuhr": "Dhuhr",
+    "asr": "Asr", "maghrib": "Maghrib", "isha": "Isha", "next": "Next"
+  },
+  "profile": {
+    "title": "Profile", "language": "Language", "school": "Prayer School",
+    "city": "City (prayer times)", "restDays": "Rest Days",
+    "specialModes": "Special Modes", "sick3d": "Sick 3d", "sick7d": "Sick 7d",
+    "vacation7d": "Vacation 7d", "imBack": "I'm Back",
+    "sickActive": "❄️ {{mode}} mode active — scoring & streaks are frozen.",
+    "account": "Account", "telegram": "Telegram", "subscription": "Subscription",
+    "linked": "Linked ✓", "notLinked": "Not linked", "active": "Active", "free": "Free",
+    "orderHistory": "Order History", "pending": "pending",
+    "fulfilled": "fulfilled", "cancelled": "cancelled", "close": "Close App",
+    "hanafi": "Hanafi", "shafi": "Shafi'i"
+  },
+  "common": {
+    "save": "Saved", "loading": "Loading…", "cancel": "Cancel",
+    "empty": "Nothing here yet.", "failed": "Failed", "back": "Back", "delete": "Delete"
+  }
+}

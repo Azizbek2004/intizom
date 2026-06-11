@@ -1,0 +1,93 @@
+{
+  "nav": {
+    "today": "Bugun", "habits": "Odatlar", "quests": "Vazifalar", "plan": "Reja",
+    "score": "Natija", "store": "Do'kon", "analytics": "Tahlil",
+    "social": "Ijtimoiy", "profile": "Profil"
+  },
+  "today": {
+    "title": "Bugun", "greeting": "Assalamu Alaykum, {{name}}",
+    "greetingDefault": "Assalamu Alaykum",
+    "completed": "bajarildi", "noHabits": "Bugun uchun rejalashtirilgan odat yo'q.",
+    "prayerAnchored": "🕌 Namoz", "morning": "🌅 Ertalab", "afternoon": "☀️ Tushdan keyin",
+    "evening": "🌙 Kechqurun", "anytime": "📋 Istalgan vaqt", "markDone": "Bajarilgan deb belgilash",
+    "updateFailed": "Yangilanmadi", "unmarked": "Belgisi olib tashlandi",
+    "sickActive": "❄️ Kasallik rejimi faol — ball va silsilalar muzlatilgan.",
+    "vacationActive": "✈️ Ta'til rejimi faol — ball va silsilalar muzlatilgan."
+  },
+  "habits": {
+    "title": "Mening Odatlarim", "add": "+ Odat qo'shish", "save": "Saqlash",
+    "create": "Yaratish", "cancel": "Bekor qilish",
+    "noHabits": "Hali odat yo'q. Birinchi odatingizni qo'shing.",
+    "titlePlaceholder": "Odat nomi", "descPlaceholder": "Tavsif (ixtiyoriy)",
+    "category": "Toifa", "icon": "Belgi", "frequency": "Chastota",
+    "daily": "Har kuni", "weekly": "Haftada", "deleteConfirm": "Ushbu odatni o'chirib tashlamoqchimisiz?",
+    "spiritual": "Ruhoniy", "health": "Sog'liq", "learning": "O'qish",
+    "work": "Ish", "family": "Oila"
+  },
+  "quests": {
+    "title": "Kunlik Vazifalar", "weekly": "Haftalik Chaqiriq",
+    "rewardsNote": "Odatlarni bajarganingizda mukofotlar avtomatik tarzda beriladi."
+  },
+  "plan": {
+    "title": "Reja", "add": "+ Tadbir qo'shish", "save": "Saqlash",
+    "create": "Yaratish", "cancel": "Bekor qilish", "noEvents": "Keyingi tadbirlar yo'q.",
+    "titlePlaceholder": "Tadbir nomi", "descPlaceholder": "Tavsif (ixtiyoriy)",
+    "allDay": "Butun kun tadbiri", "deleteConfirm": "Ushbu tadbirni o'chirib tashlamoqchimisiz?"
+  },
+  "score": {
+    "title": "Mening Natijam", "thisMonth": "Shu oy",
+    "streak": "🔥 Joriy silsila", "days": "kun",
+    "bestStreak": "⚡ Eng yaxshi silsila", "totalCompleted": "✅ Jami bajarildi",
+    "mercyTokens": "✨ Rahm tokenlari", "shieldTokens": "🛡️ Qalqon tokenlari",
+    "gamification": "O'YIN MEHANIZMI", "niyatPoints": "⭐ Niyat Ballari",
+    "baraka": "💎 Baraka", "rank": "🏆 Daraja",
+    "monthlyHistory": "OYLIK TARIX", "npToNextRank": "NB keyingi darajaga"
+  },
+  "store": {
+    "title": "Do'kon", "your_inventory": "Sizning Inventaringiz",
+    "mercy_tokens": "Rahm Tokenlari", "shield_tokens": "Qalqon Tokenlari",
+    "catalog_title": "Do'kon Katalogi", "buy": "Sotib olish", "owned": "Mavjud",
+    "howItWorks": "«Sotib olish» tugmasini bosing → Telegramda tayyor xabar ochiladi → To'lovni yakunlash uchun yuboring."
+  },
+  "analytics": {
+    "title": "Tahlil", "heatmap": "90 Kunlik Faollik", "categories": "Toifa bo'yicha",
+    "monthly": "Oylik Ball", "export": "Ma'lumotlarni Eksport Qilish",
+    "exportCsv": "CSV Yuklab Olish", "exportCsvDesc": "Bepul — barcha bajarish ma'lumotlaringiz",
+    "exportPdf": "Hisobotni Chop Etish", "exportPdfDesc": "Premium — Eksport Paketi talab qilinadi",
+    "noData": "Tahlilni ko'rish uchun ba'zi odatlarni bajaring.",
+    "spiritual": "Ruhoniy", "health": "Sog'liq", "learning": "O'qish",
+    "work": "Ish", "family": "Oila"
+  },
+  "social": {
+    "title": "Ijtimoiy", "family": "Oila Doirasi",
+    "noFamily": "Siz hali Oila Doirasida emassiz.",
+    "createFamily": "Oila Yaratish", "joinFamily": "Kod bilan qo'shilish",
+    "members": "a'zo", "challenges": "Do'stlik Musobaqalari",
+    "noChallenges": "Faol musobaqalar yo'q.", "groups": "Jamiyat Guruhlari",
+    "noGroups": "Hech qanday guruhda emassiz.", "joinGroup": "Guruhga qo'shilish",
+    "inviteCode": "Taklif kodi (6 belgi)", "join": "Qo'shilish", "leave": "Chiqish",
+    "create": "Yaratish", "namePlaceholder": "Guruh nomi", "close": "Yopish",
+    "invalidCode": "Noto'g'ri yoki to'liq guruh kodi.", "copyCode": "Taklif kodini nusxalash",
+    "copied": "Nusxalandi!", "owner": "Egasi", "member": "A'zo"
+  },
+  "prayer": {
+    "fajr": "Bomdod", "sunrise": "Quyosh chiqishi", "dhuhr": "Peshin",
+    "asr": "Asr", "maghrib": "Shom", "isha": "Xufton", "next": "Keyingi"
+  },
+  "profile": {
+    "title": "Profil", "language": "Til", "school": "Mazhab",
+    "city": "Shahar (namoz vaqtlari)", "restDays": "Dam olish kunlari",
+    "specialModes": "Maxsus Rejimlar", "sick3d": "Kasal 3k", "sick7d": "Kasal 7k",
+    "vacation7d": "Ta'til 7k", "imBack": "Qaytdim",
+    "sickActive": "❄️ {{mode}} rejimi faol — ball va silsilalar muzlatilgan.",
+    "account": "Hisob", "telegram": "Telegram", "subscription": "Obuna",
+    "linked": "Ulangan ✓", "notLinked": "Ulanmagan", "active": "Faol", "free": "Bepul",
+    "orderHistory": "Buyurtmalar Tarixi", "pending": "kutilmoqda",
+    "fulfilled": "bajarildi", "cancelled": "bekor qilindi", "close": "Ilovani yopish",
+    "hanafi": "Hanafiy", "shafi": "Shofiy"
+  },
+  "common": {
+    "save": "Saqlandi", "loading": "Yuklanmoqda…", "cancel": "Bekor qilish",
+    "empty": "Hozircha hech narsa yo'q.", "failed": "Muvaffaqiyatsiz", "back": "Orqaga", "delete": "O'chirish"
+  }
+}

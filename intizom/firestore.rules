@@ -1,0 +1,229 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuth() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function ownsResource() {
+      return request.auth != null && resource.data.userId == request.auth.uid;
+    }
+    function ownsIncoming() {
+      return request.auth != null && request.resource.data.userId == request.auth.uid;
+    }
+    // Spark plan: economy/stats are client-written (no Cloud Functions), so we
+    // bound per-write deltas. This does not make cheating impossible — it makes
+    // it slow, bounded, and detectable via economyLogs. Full fix = Blaze + Functions.
+    function economyDeltasOk() {
+      let before = resource.data.get('economy', {});
+      let after = request.resource.data.get('economy', {});
+      let npBefore = before.get('niyatPoints', 0);
+      let npAfter = after.get('niyatPoints', 0);
+      let snpBefore = before.get('seasonNP', 0);
+      let snpAfter = after.get('seasonNP', 0);
+      let bBefore = before.get('baraka', 0);
+      let bAfter = after.get('baraka', 0);
+      let tbBefore = before.get('totalBaraka', 0);
+      let tbAfter = after.get('totalBaraka', 0);
+      return npAfter is number && snpAfter is number && bAfter is number && tbAfter is number
+        // Niyat points only grow, max single legit award batch < 2000
+        && npAfter >= npBefore && npAfter - npBefore <= 2000
+        // Season NP grows bounded, or resets to 0 at season rollover
+        && (snpAfter == 0 || (snpAfter >= snpBefore && snpAfter - snpBefore <= 2000))
+        // Baraka: bounded earn, any spend as long as balance stays >= 0
+        && bAfter >= 0 && bAfter - bBefore <= 100
+        // Lifetime baraka only grows, bounded
+        && tbAfter >= tbBefore && tbAfter - tbBefore <= 100;
+    }
+    function statsSane() {
+      let stats = request.resource.data.get('stats', {});
+      let cur = stats.get('currentStreak', 0);
+      let best = stats.get('bestStreak', 0);
+      let total = stats.get('totalCompleted', 0);
+      return cur is number && best is number && total is number
+        && cur >= 0 && cur <= 36500
+        && best >= 0 && best <= 36500
+        && total >= 0 && total <= 2000000;
+    }
+
+    // ── Users ────────────────────────────────────────────────────────────
+    // subscriptionStatus / subscriptionExpiresAt are bot-only (Admin SDK).
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && !request.resource.data.keys().hasAny(['subscriptionStatus', 'subscriptionExpiresAt'])
+        && statsSane();
+      allow update: if isOwner(userId)
+        && !request.resource.data.diff(resource.data).affectedKeys()
+             .hasAny(['subscriptionStatus', 'subscriptionExpiresAt'])
+        && economyDeltasOk()
+        && statsSane();
+      allow delete: if isOwner(userId); // account deletion
+    }
+
+    // ── Public profiles (group member display / leaderboards) ───────────
+    // Deliberately public to authenticated users; keep fields minimal.
+    match /publicProfiles/{userId} {
+      allow read: if isAuth();
+      allow create, update: if isOwner(userId)
+        && request.resource.data.get('uid', '') == userId
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() <= 60;
+      allow delete: if isOwner(userId);
+    }
+
+    // ── Habits ───────────────────────────────────────────────────────────
+    match /habits/{habitId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming();
+      allow update: if ownsResource() && ownsIncoming();
+      allow delete: if ownsResource();
+    }
+
+    // ── Monthly completion rollups (docId = {uid}_{YYYY-MM}) ────────────
+    match /monthlyCompletions/{docId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming() && docId.split('_')[0] == request.auth.uid;
+      allow update: if ownsResource() && ownsIncoming();
+      allow delete: if ownsResource();
+    }
+
+    // ── Consistency score logs (docId = {uid}_{year}_{month}) ───────────
+    match /consistencyLogs/{logId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming() && logId.split('_')[0] == request.auth.uid;
+      allow update: if ownsResource() && ownsIncoming();
+      allow delete: if ownsResource();
+    }
+
+    // ── Inventory ────────────────────────────────────────────────────────
+    // Clients may spend/earn tokens in small bounded steps.
+    // unlockedFeatures is bot-only (Admin SDK paid grants).
+    match /userInventory/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.get('mercyTokens', 0) <= 3
+        && request.resource.data.get('shieldTokens', 0) <= 1
+        && request.resource.data.get('unlockedFeatures', []) == [];
+      allow update: if isOwner(userId)
+        && (
+          !request.resource.data.keys().hasAny(['unlockedFeatures'])
+          || request.resource.data.unlockedFeatures == resource.data.get('unlockedFeatures', [])
+        )
+        && request.resource.data.get('mercyTokens', 0) is number
+        && request.resource.data.get('shieldTokens', 0) is number
+        && request.resource.data.get('mercyTokens', 0) >= 0
+        && request.resource.data.get('shieldTokens', 0) >= 0
+        && request.resource.data.get('mercyTokens', 0) - resource.data.get('mercyTokens', 0) <= 5
+        && request.resource.data.get('shieldTokens', 0) - resource.data.get('shieldTokens', 0) <= 5;
+      allow delete: if isOwner(userId); // account deletion
+    }
+
+    // ── Economy audit log (append-only by owner) ─────────────────────────
+    match /economyLogs/{logId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming()
+        && request.resource.data.get('amount', 0) is number
+        && request.resource.data.get('amount', 0) >= 0
+        && request.resource.data.get('type', '') is string;
+      allow update: if false;
+      allow delete: if ownsResource(); // account-deletion cleanup only
+    }
+
+    // ── Pending orders — client creates; bot (Admin SDK) fulfils ────────
+    match /pendingOrders/{orderId} {
+      allow create: if ownsIncoming()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.get('orderId', '') == orderId
+        && request.resource.data.get('priceUZS', 0) is number
+        && request.resource.data.get('priceUZS', 0) >= 0
+        && request.resource.data.get('priceUZS', 0) <= 100000000
+        && request.resource.data.get('title', '') is string
+        && request.resource.data.get('title', '').size() <= 200;
+      allow read: if ownsResource();
+      allow update, delete: if false;
+    }
+
+    // ── Telegram linking codes (mobile writes, bot consumes) ────────────
+    match /telegramLinks/{code} {
+      allow create: if ownsIncoming();
+      allow read, update, delete: if false;
+    }
+
+    // ── Group invite codes ───────────────────────────────────────────────
+    // get-only by exact code: list is denied so codes cannot be enumerated.
+    match /groupInvites/{code} {
+      allow get: if isAuth();
+      allow list: if false;
+      allow create: if isAuth()
+        && request.resource.data.get('createdBy', '') == request.auth.uid
+        && request.resource.data.get('groupId', '') is string
+        && request.resource.data.get('groupId', '').size() > 0;
+      allow update: if false;
+      allow delete: if isAuth() && resource.data.get('createdBy', '') == request.auth.uid;
+    }
+
+    // ── Groups ───────────────────────────────────────────────────────────
+    // get: any signed-in user (needed for invite preview before joining).
+    // list: members only (their own groups query) — blocks code enumeration.
+    match /groups/{groupId} {
+      allow get: if isAuth();
+      allow list: if isAuth() && request.auth.uid in resource.data.members;
+      allow create: if isAuth()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.members.size() <= 50;
+      allow update: if isAuth() && request.resource.data.ownerId == resource.data.ownerId && (
+        // Owner may edit the group (but never reassign ownership)
+        resource.data.ownerId == request.auth.uid
+        // Anyone may ONLY add/remove themselves in members (join via invite / leave)
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members.toSet()
+               .difference(resource.data.members.toSet())
+               .hasOnly([request.auth.uid])
+          && resource.data.members.toSet()
+               .difference(request.resource.data.members.toSet())
+               .hasOnly([request.auth.uid])
+          && (resource.data.get('type', '') != 'family'
+              || request.resource.data.members.size() <= 5)
+        )
+      );
+      allow delete: if isAuth() && resource.data.ownerId == request.auth.uid;
+
+      match /groupActivity/{activityId} {
+        allow read: if isAuth()
+          && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow create, update: if isAuth()
+          && request.resource.data.userId == request.auth.uid
+          && (resource == null || resource.data.userId == request.auth.uid)
+          && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.members;
+        allow delete: if ownsResource();
+      }
+    }
+
+    // ── Prayer times — static, read-only ─────────────────────────────────
+    match /prayerTimes/{timeId} {
+      allow read: if isAuth();
+      allow write: if false;
+    }
+
+    // ── Purchase records ─────────────────────────────────────────────────
+    match /purchases/{purchaseId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming();
+      allow update, delete: if false;
+    }
+
+    // ── Plan events ──────────────────────────────────────────────────────
+    match /events/{eventId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming();
+      allow update: if ownsResource() && ownsIncoming();
+      allow delete: if ownsResource();
+    }
+  }
+}
