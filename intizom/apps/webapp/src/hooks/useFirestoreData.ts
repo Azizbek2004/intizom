@@ -1,49 +1,127 @@
 import { useState, useEffect } from 'react';
 import {
-  doc, collection, query, where, onSnapshot, getDocs,
+  doc, collection, query, where, onSnapshot, getDoc,
   setDoc, updateDoc, deleteDoc, addDoc, deleteField, increment, serverTimestamp,
   arrayUnion, arrayRemove,
 } from 'firebase/firestore';
+import type { User as FirebaseAuthUser } from 'firebase/auth';
 import { db } from '../lib/firebase';
-import { awardForCompletion } from '@intizom/shared-logic';
+import { awardForCompletion, generateInviteCode } from '@intizom/shared-logic';
 import {
   Habit, HabitCompletion, User, ConsistencyLog, UserInventory,
-  PlanEvent, Group, GroupType,
+  PlanEvent, Group, GroupType, GroupInvite,
 } from '@intizom/shared-types';
+import { cacheGet, cacheSet } from '../lib/localCache';
 
 function pad(n: number) { return n.toString().padStart(2, '0'); }
 function dateKey(d: Date) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 function monthDocId(uid: string, dateStr: string) { return `${uid}_${dateStr.substring(0,7)}`; }
 
-export function useUserProfile(uid: string) {
-  const [profile, setProfile] = useState<User | null>(null);
-  useEffect(() => {
-    return onSnapshot(doc(db, 'users', uid), (snap) => {
-      if (snap.exists()) setProfile(snap.data() as User);
+function docWithId<T extends { id?: string }>(snap: { id: string; data: () => unknown }): T & { id: string } {
+  const data = snap.data() as T;
+  return { ...data, id: data.id || snap.id };
+}
+
+/** Creates Firestore profile + inventory for new browser-auth users. */
+export async function ensureUserProfile(uid: string, authUser: FirebaseAuthUser): Promise<void> {
+  const userRef = doc(db, 'users', uid);
+  const existing = await getDoc(userRef);
+  if (existing.exists()) return;
+
+  const now = Math.floor(Date.now() / 1000);
+  const name =
+    authUser.displayName?.trim() ||
+    authUser.email?.split('@')[0]?.trim() ||
+    'User';
+
+  const newUser: User = {
+    uid,
+    name,
+    email: authUser.email ?? null,
+    language: 'uz',
+    prayerSchool: 'hanafi',
+    city: 'tashkent',
+    restDays: [],
+    timezone: 'Asia/Tashkent',
+    weekStart: 'monday',
+    stats: { totalCompleted: 0, currentStreak: 0, bestStreak: 0 },
+    createdAt: { seconds: now, nanoseconds: 0 },
+    onboardingCompleted: true,
+    economy: { niyatPoints: 0, seasonNP: 0, baraka: 0, totalBaraka: 0 },
+  };
+  await setDoc(userRef, newUser);
+
+  const invRef = doc(db, 'userInventory', uid);
+  const invExisting = await getDoc(invRef);
+  if (!invExisting.exists()) {
+    await setDoc(invRef, {
+      userId: uid,
+      mercyTokens: 0,
+      shieldTokens: 0,
+      unlockedFeatures: [],
+      lastTokenRefresh: { seconds: now, nanoseconds: 0 },
     });
+  }
+}
+
+export function useUserProfile(uid: string) {
+  const [profile, setProfile] = useState<User | null>(() => cacheGet<User>(uid, 'profile'));
+  useEffect(() => {
+    return onSnapshot(
+      doc(db, 'users', uid),
+      (snap) => {
+        if (snap.exists()) {
+          const data = snap.data() as User;
+          setProfile(data);
+          cacheSet(uid, 'profile', data);
+        }
+      },
+      (err) => console.error('[useUserProfile]', err)
+    );
   }, [uid]);
   return profile;
 }
 
 export function useTodayHabits(uid: string) {
-  const [habits, setHabits] = useState<Habit[]>([]);
+  const [habits, setHabits] = useState<Habit[]>(() => cacheGet<Habit[]>(uid, 'habits') || []);
   useEffect(() => {
     const q = query(collection(db, 'habits'), where('userId', '==', uid), where('isActive', '==', true));
-    return onSnapshot(q, (snap) => setHabits(snap.docs.map((d) => d.data() as Habit)));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => docWithId<Habit>(d));
+        setHabits(list);
+        cacheSet(uid, 'habits', list);
+      },
+      (err) => console.error('[useTodayHabits]', err)
+    );
   }, [uid]);
   return habits;
 }
 
 export function useTodayCompletions(uid: string, dateStr: string) {
-  const [completions, setCompletions] = useState<HabitCompletion[]>([]);
+  const cacheKey = `completions_${dateStr}`;
+  const [completions, setCompletions] = useState<HabitCompletion[]>(
+    () => cacheGet<HabitCompletion[]>(uid, cacheKey) || []
+  );
   useEffect(() => {
     const docId = monthDocId(uid, dateStr);
-    return onSnapshot(doc(db, 'monthlyCompletions', docId), (snap) => {
-      if (!snap.exists()) { setCompletions([]); return; }
-      const dayData = snap.data()?.days?.[dateStr] || {};
-      setCompletions(Object.values(dayData) as HabitCompletion[]);
-    });
-  }, [uid, dateStr]);
+    return onSnapshot(
+      doc(db, 'monthlyCompletions', docId),
+      (snap) => {
+        if (!snap.exists()) {
+          setCompletions([]);
+          cacheSet(uid, cacheKey, []);
+          return;
+        }
+        const dayData = snap.data()?.days?.[dateStr] || {};
+        const list = Object.values(dayData) as HabitCompletion[];
+        setCompletions(list);
+        cacheSet(uid, cacheKey, list);
+      },
+      (err) => console.error('[useTodayCompletions]', err)
+    );
+  }, [uid, dateStr, cacheKey]);
   return completions;
 }
 
@@ -59,6 +137,8 @@ export async function setCompletionStatus(
   const docRef = doc(db, 'monthlyCompletions', docId);
 
   if (status === null) {
+    const existing = await getDoc(docRef);
+    if (!existing.exists()) return;
     await updateDoc(docRef, { [`days.${dateStr}.${habitId}`]: deleteField() });
     return;
   }
@@ -129,7 +209,7 @@ export function useEvents(uid: string) {
   useEffect(() => {
     const q = query(collection(db, 'events'), where('userId', '==', uid));
     return onSnapshot(q, (snap) => {
-      const list = snap.docs.map((d) => d.data() as PlanEvent).sort((a, b) => a.date.localeCompare(b.date));
+      const list = snap.docs.map((d) => docWithId<PlanEvent>(d)).sort((a, b) => a.date.localeCompare(b.date));
       setEvents(list);
     });
   }, [uid]);
@@ -224,43 +304,73 @@ export function useAllCompletions(uid: string): HabitCompletion[] {
 // ─── Social ───────────────────────────────────────────────────────────────────
 
 export function useGroups(uid: string): Group[] {
-  const [groups, setGroups] = useState<Group[]>([]);
+  const [groups, setGroups] = useState<Group[]>(() => cacheGet<Group[]>(uid, 'groups') || []);
   useEffect(() => {
     const q = query(collection(db, 'groups'), where('members', 'array-contains', uid));
-    return onSnapshot(q, (snap) => setGroups(snap.docs.map((d) => d.data() as Group)));
+    return onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs.map((d) => docWithId<Group>(d));
+        setGroups(list);
+        cacheSet(uid, 'groups', list);
+      },
+      (err) => console.error('[useGroups]', err)
+    );
   }, [uid]);
   return groups;
 }
 
+/** Backfill groupInvites/{code} for groups created before the index existed. */
+export async function ensureGroupInviteIndex(group: Group, uid: string): Promise<void> {
+  if (!group.inviteCode || group.ownerId !== uid || !group.id) return;
+  const inviteRef = doc(db, 'groupInvites', group.inviteCode);
+  const existing = await getDoc(inviteRef);
+  if (existing.exists()) return;
+  const payload: GroupInvite = { groupId: group.id, createdBy: uid };
+  await setDoc(inviteRef, payload);
+}
+
 export async function createGroup(uid: string, name: string, type: GroupType): Promise<string> {
-  const codeBytes = new Uint8Array(4);
-  crypto.getRandomValues(codeBytes);
-  const code = Array.from(codeBytes, (b) => b.toString(36).padStart(2, '0')).join('').substring(0, 6).toUpperCase();
+  const code = generateInviteCode();
   const ref = await addDoc(collection(db, 'groups'), {
     name: name.trim(), type, ownerId: uid, members: [uid], inviteCode: code,
     description: '', createdAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 },
   });
   await updateDoc(ref, { id: ref.id });
+  const invite: GroupInvite = { groupId: ref.id, createdBy: uid };
+  await setDoc(doc(db, 'groupInvites', code), invite);
   return ref.id;
 }
 
 export async function joinGroupByCode(uid: string, code: string): Promise<void> {
   const upper = code.toUpperCase().trim();
-  const q = query(collection(db, 'groups'), where('inviteCode', '==', upper));
-  const snap = await getDocs(q);
-  if (snap.empty) throw new Error('INVALID_CODE');
-  const groupDoc = snap.docs[0];
-  const group = groupDoc.data() as Group;
-  if (group.members.includes(uid)) return; // already a member
+  if (upper.length < 4) throw new Error('INVALID_CODE');
+
+  // Firestore rules: non-members cannot list/query groups — resolve via groupInvites/{code}.
+  const inviteSnap = await getDoc(doc(db, 'groupInvites', upper));
+  if (!inviteSnap.exists()) throw new Error('INVALID_CODE');
+
+  const { groupId } = inviteSnap.data() as GroupInvite;
+  const groupRef = doc(db, 'groups', groupId);
+  const groupSnap = await getDoc(groupRef);
+  if (!groupSnap.exists()) throw new Error('INVALID_CODE');
+
+  const group = docWithId<Group>(groupSnap);
+  if (group.members.includes(uid)) return;
   if (group.type === 'family' && group.members.length >= 5) throw new Error('FAMILY_FULL');
-  await updateDoc(groupDoc.ref, { members: arrayUnion(uid) });
+  await updateDoc(groupRef, { members: arrayUnion(uid) });
 }
 
 export async function leaveGroup(uid: string, groupId: string, isOwner: boolean): Promise<void> {
+  const groupRef = doc(db, 'groups', groupId);
+  const groupSnap = await getDoc(groupRef);
+  const inviteCode = groupSnap.exists() ? (groupSnap.data() as Group).inviteCode : null;
+
   if (isOwner) {
-    await deleteDoc(doc(db, 'groups', groupId));
+    if (inviteCode) await deleteDoc(doc(db, 'groupInvites', inviteCode));
+    await deleteDoc(groupRef);
   } else {
-    await updateDoc(doc(db, 'groups', groupId), { members: arrayRemove(uid) });
+    await updateDoc(groupRef, { members: arrayRemove(uid) });
   }
 }
 

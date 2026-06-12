@@ -34,6 +34,13 @@
       ]
     },
     {
+      "collectionGroup": "groups",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "members", "arrayConfig": "CONTAINS" }
+      ]
+    },
+    {
       "collectionGroup": "pendingOrders",
       "queryScope": "COLLECTION",
       "fields": [

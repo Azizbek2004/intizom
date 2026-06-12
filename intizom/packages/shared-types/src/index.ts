@@ -149,6 +149,12 @@ export interface Group {
   challengeMeta?: ChallengeMeta;
 }
 
+/** Lookup doc at groupInvites/{code} — required by Firestore rules for join-by-code. */
+export interface GroupInvite {
+  groupId: string;
+  createdBy: string;
+}
+
 export interface GroupActivity {
   id: string; // Format: `${groupId}_${userId}_${weekStartDate}`
   groupId: string;

@@ -47,7 +47,9 @@
     "title": "Do'kon", "your_inventory": "Sizning Inventaringiz",
     "mercy_tokens": "Rahm Tokenlari", "shield_tokens": "Qalqon Tokenlari",
     "catalog_title": "Do'kon Katalogi", "buy": "Sotib olish", "owned": "Mavjud",
-    "howItWorks": "«Sotib olish» tugmasini bosing → Telegramda tayyor xabar ochiladi → To'lovni yakunlash uchun yuboring."
+    "howItWorks": "«Sotib olish» tugmasini bosing → Telegramda tayyor xabar ochiladi → To'lovni yakunlash uchun yuboring.",
+    "orderCreated": "Buyurtma yaratildi! Yakunlash uchun xabarni @{{admin}} ga yuboring.",
+    "orderFailed": "Buyurtma yaratilmadi. Qayta urinib ko'ring."
   },
   "analytics": {
     "title": "Tahlil", "heatmap": "90 Kunlik Faollik", "categories": "Toifa bo'yicha",
@@ -67,8 +69,12 @@
     "noGroups": "Hech qanday guruhda emassiz.", "joinGroup": "Guruhga qo'shilish",
     "inviteCode": "Taklif kodi (6 belgi)", "join": "Qo'shilish", "leave": "Chiqish",
     "create": "Yaratish", "namePlaceholder": "Guruh nomi", "close": "Yopish",
-    "invalidCode": "Noto'g'ri yoki to'liq guruh kodi.", "copyCode": "Taklif kodini nusxalash",
-    "copied": "Nusxalandi!", "owner": "Egasi", "member": "A'zo"
+    "invalidCode": "Noto'g'ri yoki to'liq guruh kodi.",
+    "familyFull": "Oila doirasi to'liq (maksimum 5 a'zo).",
+    "permissionDenied": "Qo'shilib bo'lmadi — internetni tekshirib qayta urinib ko'ring.",
+    "copyCode": "Taklif kodini nusxalash",
+    "copied": "Nusxalandi!", "owner": "Egasi", "member": "A'zo",
+    "joined": "Qo'shildingiz!", "created": "Yaratildi!", "left": "Guruhdan chiqildi"
   },
   "prayer": {
     "fajr": "Bomdod", "sunrise": "Quyosh chiqishi", "dhuhr": "Peshin",
@@ -84,7 +90,9 @@
     "linked": "Ulangan ✓", "notLinked": "Ulanmagan", "active": "Faol", "free": "Bepul",
     "orderHistory": "Buyurtmalar Tarixi", "pending": "kutilmoqda",
     "fulfilled": "bajarildi", "cancelled": "bekor qilindi", "close": "Ilovani yopish",
-    "hanafi": "Hanafiy", "shafi": "Shofiy"
+    "hanafi": "Hanafiy", "shafi": "Shofiy",
+    "sickLabel": "Kasal", "vacationLabel": "Ta'til",
+    "sickModeOn": "Kasallik rejimi yoqildi", "vacationModeOn": "Ta'til rejimi yoqildi (7 kun)"
   },
   "common": {
     "save": "Saqlandi", "loading": "Yuklanmoqda…", "cancel": "Bekor qilish",

@@ -7,3 +7,4 @@ export * from './seasons';
 export * from './questTemplates';
 export * from './firestoreUtils';
 export * from './statsCalculator';
+export * from './socialEngine';

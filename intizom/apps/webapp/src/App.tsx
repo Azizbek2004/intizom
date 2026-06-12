@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import './App.css';
 import { useAuth } from './hooks/useAuth';
+import { auth, firebaseConfigured } from './lib/firebase';
 import { applyTelegramTheme } from './lib/telegram';
+import { ensureUserProfile } from './hooks/useFirestoreData';
 import { I18nProvider, useT } from './i18n';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { NotLinkedScreen } from './screens/NotLinkedScreen';
@@ -17,6 +19,24 @@ import { SocialScreen } from './screens/SocialScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 
 type Tab = 'today' | 'habits' | 'quests' | 'plan' | 'score' | 'analytics' | 'store' | 'social' | 'profile';
+
+function EnsureProfile({ uid, children }: { uid: string; children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) {
+      setReady(true);
+      return;
+    }
+    ensureUserProfile(uid, user)
+      .catch((err) => console.error('[EnsureProfile]', err))
+      .finally(() => setReady(true));
+  }, [uid]);
+
+  if (!ready) return <LoadingScreen />;
+  return <>{children}</>;
+}
 
 function MainApp({ uid }: { uid: string }) {
   const t = useT();
@@ -72,6 +92,18 @@ export default function App() {
     applyTelegramTheme();
   }, []);
 
+  if (!firebaseConfigured) {
+    return (
+      <div className="not-linked">
+        <div className="not-linked-icon">⚙️</div>
+        <h2 className="not-linked-title">Firebase not configured</h2>
+        <p className="not-linked-desc">
+          Copy <code>apps/webapp/.env.example</code> to <code>apps/webapp/.env.local</code> and fill in your Firebase web app credentials from the Firebase Console.
+        </p>
+      </div>
+    );
+  }
+
   if (auth.status === 'loading') return <LoadingScreen />;
   if (auth.status === 'browser') return <BrowserLoginScreen />;
   if (auth.status === 'not_linked') return <NotLinkedScreen />;
@@ -88,8 +120,10 @@ export default function App() {
   const uid = auth.user.uid;
 
   return (
-    <I18nProvider uid={uid}>
-      <MainApp uid={uid} />
-    </I18nProvider>
+    <EnsureProfile uid={uid}>
+      <I18nProvider uid={uid}>
+        <MainApp uid={uid} />
+      </I18nProvider>
+    </EnsureProfile>
   );
 }

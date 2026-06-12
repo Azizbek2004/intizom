@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { useT } from '../i18n';
-import { QUEST_TEMPLATES, WEEKLY_CHALLENGE, QuestContext } from '@intizom/shared-logic';
+import { useT, useLang } from '../i18n';
+import { QUEST_TEMPLATES, WEEKLY_CHALLENGE, QuestContext, QuestTemplate } from '@intizom/shared-logic';
 import { useTodayHabits, useTodayCompletions, useUserProfile } from '../hooks/useFirestoreData';
 
 interface Props { uid: string }
@@ -11,8 +11,15 @@ function todayKey() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+function questText(q: QuestTemplate, lang: ReturnType<typeof useLang>, field: 'title' | 'desc'): string {
+  if (lang === 'ru') return field === 'title' ? q.titleRu : q.descRu;
+  if (lang === 'en') return field === 'title' ? q.titleEn : q.descEn;
+  return field === 'title' ? q.titleUz : q.descUz;
+}
+
 export function QuestsScreen({ uid }: Props) {
   const t = useT();
+  const lang = useLang();
   const profile = useUserProfile(uid);
   const habits = useTodayHabits(uid);
   const completions = useTodayCompletions(uid, todayKey());
@@ -34,10 +41,10 @@ export function QuestsScreen({ uid }: Props) {
     return (
       <div key={q.id} className="card quest-card" style={done ? { opacity: 0.65, borderColor: '#10b981' } : undefined}>
         <div className="quest-head">
-          <span className="quest-title">{q.titleUz}{done ? ' ✓' : ''}</span>
+          <span className="quest-title">{questText(q, lang, 'title')}{done ? ' ✓' : ''}</span>
           <span className="quest-reward">+{q.niyatReward} NP{q.barakaReward > 0 ? ` · +${q.barakaReward} 💎` : ''}</span>
         </div>
-        <div className="quest-desc">{q.descUz}</div>
+        <div className="quest-desc">{questText(q, lang, 'desc')}</div>
         <div className="quest-progress-row">
           <div className="progress-bar" style={{ flex: 1, marginBottom: 0 }}>
             <div className="progress-fill" style={{ width: `${(progress / target) * 100}%`, background: fillColor }} />

@@ -68,9 +68,9 @@ export function PlanScreen({ uid }: Props) {
           )}
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-primary" style={{ flex: 1, opacity: saving ? 0.6 : 1 }} disabled={saving} onClick={save}>
-              {editingId ? 'Save' : 'Create'}
+              {editingId ? t('plan.save') : t('plan.create')}
             </button>
-            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={reset}>Cancel</button>
+            <button className="btn btn-secondary" style={{ flex: 1 }} onClick={reset}>{t('plan.cancel')}</button>
           </div>
         </div>
       ) : (
@@ -90,7 +90,7 @@ export function PlanScreen({ uid }: Props) {
                 <div key={e.id} className="habit-row">
                   <div className="habit-info" onClick={() => openEdit(e)} style={{ cursor: 'pointer' }}>
                     <div className="habit-title">{e.title}</div>
-                    <div className="habit-time">{e.isAllDay ? 'All day' : e.time}{e.description ? ` · ${e.description}` : ''}</div>
+                    <div className="habit-time">{e.isAllDay ? t('plan.allDay') : e.time}{e.description ? ` · ${e.description}` : ''}</div>
                   </div>
                   <button className="icon-btn" style={{ color: '#ef4444' }} onClick={() => remove(e.id)}>🗑️</button>
                 </div>

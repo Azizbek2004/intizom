@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { WebApp } from '../lib/telegram';
-import { useInventory, writePendingOrder, useUserProfile } from '../hooks/useFirestoreData';
+import { useInventory, writePendingOrder } from '../hooks/useFirestoreData';
+import { useT } from '../i18n';
 import { CATALOG, WebProduct } from '../constants/catalog';
 
 const ADMIN_USERNAME = import.meta.env.VITE_ADMIN_USERNAME || 'intizom_admin';
@@ -12,8 +13,8 @@ function generateOrderId(): string {
 interface Props { uid: string }
 
 export function StoreScreen({ uid }: Props) {
+  const t = useT();
   const inv = useInventory(uid);
-  const profile = useUserProfile(uid);
   const [ordering, setOrdering] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -41,9 +42,9 @@ export function StoreScreen({ uid }: Props) {
         window.open(url, '_blank');
       }
 
-      showToast(`✅ Order created! Send the message to @${ADMIN_USERNAME} to complete.`);
+      showToast(`✅ ${t('store.orderCreated', { admin: ADMIN_USERNAME })}`);
     } catch {
-      showToast('⚠️ Failed to create order. Try again.');
+      showToast(`⚠️ ${t('store.orderFailed')}`);
     } finally {
       setOrdering(null);
     }
@@ -59,22 +60,22 @@ export function StoreScreen({ uid }: Props) {
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 22 }}>🔥</div>
           <div style={{ fontWeight: 'bold', fontSize: 20 }}>{inv?.mercyTokens ?? 0}</div>
-          <div style={{ fontSize: 11, color: 'var(--tg-hint)' }}>Mercy</div>
+          <div style={{ fontSize: 11, color: 'var(--tg-hint)' }}>{t('store.mercy_tokens')}</div>
         </div>
         <div style={{ width: 1, background: 'var(--tg-hint)', opacity: 0.2 }} />
         <div style={{ textAlign: 'center' }}>
           <div style={{ fontSize: 22 }}>🛡️</div>
           <div style={{ fontWeight: 'bold', fontSize: 20 }}>{inv?.shieldTokens ?? 0}</div>
-          <div style={{ fontSize: 11, color: 'var(--tg-hint)' }}>Shield</div>
+          <div style={{ fontSize: 11, color: 'var(--tg-hint)' }}>{t('store.shield_tokens')}</div>
         </div>
       </div>
 
       {/* How it works */}
       <div style={{ padding: '10px 14px', background: 'rgba(36,129,204,0.1)', borderRadius: 10, borderLeft: '3px solid #2481cc', marginBottom: 20, fontSize: 13, color: 'var(--tg-hint)' }}>
-        Tap "Buy" → a prefilled message opens in Telegram → send it to complete payment. Items are unlocked after admin confirms.
+        {t('store.howItWorks')}
       </div>
 
-      <h2 className="screen-title">🛍️ Store</h2>
+      <h2 className="screen-title">🛍️ {t('store.title')}</h2>
 
       {CATALOG.map((product) => {
         const owned = hasFeature(product.featureKey);
@@ -94,7 +95,7 @@ export function StoreScreen({ uid }: Props) {
               disabled={owned || ordering !== null}
               onClick={() => handleBuy(product)}
             >
-              {owned ? 'Owned' : ordering === product.id ? '…' : 'Buy'}
+              {owned ? t('store.owned') : ordering === product.id ? '…' : t('store.buy')}
             </button>
           </div>
         );

@@ -93,7 +93,6 @@ export function AnalyticsScreen({ uid }: Props) {
   };
 
   const maxScore = Math.max(...monthlyBars.map((b) => b.score), 1);
-  const maxCatTotal = Math.max(...categoryData.map((c) => c.total), 1);
 
   return (
     <div className="screen">
@@ -151,7 +150,7 @@ export function AnalyticsScreen({ uid }: Props) {
                   <span style={{ color: 'var(--tg-hint)' }}>{completed}/{total}</span>
                 </div>
                 <div className="progress-bar" style={{ marginBottom: 0 }}>
-                  <div className="progress-fill" style={{ width: `${total > 0 ? (completed / maxCatTotal) * 100 : 0}%`, background: color }} />
+                  <div className="progress-fill" style={{ width: `${total > 0 ? (completed / total) * 100 : 0}%`, background: color }} />
                 </div>
               </div>
             ))}
