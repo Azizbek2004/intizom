@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import './App.css';
 import { useAuth } from './hooks/useAuth';
+import { auth, firebaseConfigured } from './lib/firebase';
 import { applyTelegramTheme } from './lib/telegram';
+import { ensureUserProfile } from './hooks/useFirestoreData';
 import { I18nProvider, useT } from './i18n';
 import { LoadingScreen } from './screens/LoadingScreen';
 import { NotLinkedScreen } from './screens/NotLinkedScreen';
@@ -18,21 +20,52 @@ import { ProfileScreen } from './screens/ProfileScreen';
 
 type Tab = 'today' | 'habits' | 'quests' | 'plan' | 'score' | 'analytics' | 'store' | 'social' | 'profile';
 
+function EnsureProfile({ uid, children }: { uid: string; children: ReactNode }) {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const user = auth.currentUser;
+    if (!user) {
+      setReady(true);
+      return;
+    }
+    ensureUserProfile(uid, user)
+      .catch((err) => console.error('[EnsureProfile]', err))
+      .finally(() => setReady(true));
+  }, [uid]);
+
+  if (!ready) return <LoadingScreen />;
+  return <>{children}</>;
+}
+
+const MORE_TABS = new Set<Tab>(['plan', 'score', 'analytics', 'store', 'social']);
+
 function MainApp({ uid }: { uid: string }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('today');
+  const [moreOpen, setMoreOpen] = useState(false);
 
-  const TABS: { id: Tab; icon: string; label: string }[] = [
-    { id: 'today',     icon: '📅', label: t('nav.today') },
-    { id: 'habits',    icon: '🎯', label: t('nav.habits') },
-    { id: 'quests',    icon: '⚔️', label: t('nav.quests') },
+  const PRIMARY_TABS: { id: Tab; icon: string; label: string }[] = [
+    { id: 'today',   icon: '📅', label: t('nav.today') },
+    { id: 'habits',  icon: '🎯', label: t('nav.habits') },
+    { id: 'quests',  icon: '⚔️', label: t('nav.quests') },
+    { id: 'profile', icon: '👤', label: t('nav.profile') },
+  ];
+
+  const MORE_MENU_TABS: { id: Tab; icon: string; label: string }[] = [
     { id: 'plan',      icon: '📆', label: t('nav.plan') },
     { id: 'score',     icon: '📊', label: t('nav.score') },
     { id: 'analytics', icon: '📈', label: t('nav.analytics') },
     { id: 'store',     icon: '🛍️', label: t('nav.store') },
     { id: 'social',    icon: '🤝', label: t('nav.social') },
-    { id: 'profile',   icon: '👤', label: t('nav.profile') },
   ];
+
+  const moreActive = MORE_TABS.has(tab);
+
+  function selectTab(id: Tab) {
+    setTab(id);
+    setMoreOpen(false);
+  }
 
   return (
     <>
@@ -48,19 +81,44 @@ function MainApp({ uid }: { uid: string }) {
         {tab === 'profile'   && <ProfileScreen   uid={uid} />}
       </div>
 
-      <nav className="tab-bar" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', display: 'flex', flexWrap: 'nowrap' }}>
-        {TABS.map((tb) => (
+      <nav className="tab-bar">
+        {PRIMARY_TABS.map((tb) => (
           <div
             key={tb.id}
             className={`tab-item${tab === tb.id ? ' active' : ''}`}
-            onClick={() => setTab(tb.id)}
-            style={{ flexShrink: 0, minWidth: 56 }}
+            onClick={() => selectTab(tb.id)}
           >
             <span className="icon">{tb.icon}</span>
             <span className="label">{tb.label}</span>
           </div>
         ))}
+        <div
+          className={`tab-item${moreActive ? ' active' : ''}`}
+          onClick={() => setMoreOpen(true)}
+        >
+          <span className="icon">⋯</span>
+          <span className="label">{t('nav.more')}</span>
+        </div>
       </nav>
+
+      {moreOpen && (
+        <div className="modal-overlay" onClick={() => setMoreOpen(false)}>
+          <div className="modal-box more-menu" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-title">{t('nav.more')}</div>
+            {MORE_MENU_TABS.map((tb) => (
+              <button
+                key={tb.id}
+                type="button"
+                className={`more-menu-item${tab === tb.id ? ' active' : ''}`}
+                onClick={() => selectTab(tb.id)}
+              >
+                <span className="more-menu-icon">{tb.icon}</span>
+                <span className="more-menu-label">{tb.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -71,6 +129,18 @@ export default function App() {
   useEffect(() => {
     applyTelegramTheme();
   }, []);
+
+  if (!firebaseConfigured) {
+    return (
+      <div className="not-linked">
+        <div className="not-linked-icon">⚙️</div>
+        <h2 className="not-linked-title">Firebase not configured</h2>
+        <p className="not-linked-desc">
+          Copy <code>apps/webapp/.env.example</code> to <code>apps/webapp/.env.local</code> and fill in your Firebase web app credentials from the Firebase Console.
+        </p>
+      </div>
+    );
+  }
 
   if (auth.status === 'loading') return <LoadingScreen />;
   if (auth.status === 'browser') return <BrowserLoginScreen />;
@@ -88,8 +158,10 @@ export default function App() {
   const uid = auth.user.uid;
 
   return (
-    <I18nProvider uid={uid}>
-      <MainApp uid={uid} />
-    </I18nProvider>
+    <EnsureProfile uid={uid}>
+      <I18nProvider uid={uid}>
+        <MainApp uid={uid} />
+      </I18nProvider>
+    </EnsureProfile>
   );
 }

@@ -17,6 +17,7 @@ export type Lang = keyof typeof TRANSLATIONS;
 type TFn = (key: string, vars?: Record<string, string | number>) => string;
 
 const I18nContext = createContext<TFn>(() => '');
+const LangContext = createContext<Lang>('uz');
 
 /** Resolve a dotted key path like "today.greeting" into a string. */
 function resolve(obj: unknown, key: string): string {
@@ -61,10 +62,19 @@ export function I18nProvider({ uid, children }: Props) {
     [lang]
   );
 
-  return <I18nContext.Provider value={t}>{children}</I18nContext.Provider>;
+  return (
+    <LangContext.Provider value={lang}>
+      <I18nContext.Provider value={t}>{children}</I18nContext.Provider>
+    </LangContext.Provider>
+  );
 }
 
 /** Returns the `t(key, vars?)` translation function. */
 export function useT(): TFn {
   return useContext(I18nContext);
+}
+
+/** Returns the active UI language code. */
+export function useLang(): Lang {
+  return useContext(LangContext);
 }

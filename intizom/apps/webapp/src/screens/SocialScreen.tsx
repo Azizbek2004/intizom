@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useT } from '../i18n';
-import { useGroups, createGroup, joinGroupByCode, leaveGroup } from '../hooks/useFirestoreData';
+import { useGroups, createGroup, joinGroupByCode, leaveGroup, ensureGroupInviteIndex } from '../hooks/useFirestoreData';
+import { parseSocialJoinError } from '@intizom/shared-logic';
 import { Group, GroupType } from '@intizom/shared-types';
 import { WebApp } from '../lib/telegram';
 
@@ -15,6 +16,13 @@ export function SocialScreen({ uid }: Props) {
   const familyCircles = groups.filter((g) => g.type === 'family');
   const challenges = groups.filter((g) => g.type === 'friends');
   const communityGroups = groups.filter((g) => g.type === 'public');
+
+  // Backfill invite index for groups created before groupInvites collection was used.
+  useEffect(() => {
+    groups
+      .filter((g) => g.ownerId === uid && g.inviteCode)
+      .forEach((g) => { ensureGroupInviteIndex(g, uid).catch(() => undefined); });
+  }, [groups, uid]);
 
   const [modal, setModal] = useState<Modal>('none');
   const [inputCode, setInputCode] = useState('');
@@ -31,10 +39,13 @@ export function SocialScreen({ uid }: Props) {
     setBusy(true); setError(null);
     try {
       await joinGroupByCode(uid, inputCode);
-      showToast(t('common.save'));
+      showToast(t('social.joined'));
       closeModal();
-    } catch (e: any) {
-      setError(t('social.invalidCode'));
+    } catch (err) {
+      const kind = parseSocialJoinError(err);
+      if (kind === 'FAMILY_FULL') setError(t('social.familyFull'));
+      else if (kind === 'PERMISSION_DENIED') setError(t('social.permissionDenied'));
+      else setError(t('social.invalidCode'));
     } finally { setBusy(false); }
   };
 
@@ -43,7 +54,7 @@ export function SocialScreen({ uid }: Props) {
     setBusy(true); setError(null);
     try {
       await createGroup(uid, inputName, type);
-      showToast(t('common.save'));
+      showToast(t('social.created'));
       closeModal();
     } catch { setError(t('common.failed')); }
     finally { setBusy(false); }
@@ -52,7 +63,7 @@ export function SocialScreen({ uid }: Props) {
   const handleLeave = async (g: Group) => {
     if (!window.confirm(`Leave "${g.name}"?`)) return;
     await leaveGroup(uid, g.id, g.ownerId === uid);
-    showToast(t('common.save'));
+    showToast(t('social.left'));
   };
 
   const copyCode = (code: string) => {

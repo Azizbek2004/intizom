@@ -133,8 +133,14 @@ if (bot) {
 
     habits.forEach((habit, idx) => {
       const status = completionsMap.get(habit.id);
+      const statusLabels = {
+        completed: t.statusCompleted,
+        skipped: t.statusSkipped,
+        missed: t.statusMissed,
+        forgiven: t.statusForgiven,
+      } as const;
       const statusStr = status
-        ? { completed: t.statusCompleted, skipped: t.statusSkipped, missed: t.statusMissed, forgiven: t.statusForgiven }[status] || status
+        ? statusLabels[status as keyof typeof statusLabels] ?? status
         : t.statusPending;
 
       text += t.habitRow

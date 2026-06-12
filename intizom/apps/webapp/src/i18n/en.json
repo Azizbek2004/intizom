@@ -2,7 +2,7 @@
   "nav": {
     "today": "Today", "habits": "Habits", "quests": "Quests", "plan": "Plan",
     "score": "Score", "store": "Store", "analytics": "Analytics",
-    "social": "Social", "profile": "Profile"
+    "social": "Social", "profile": "Profile", "more": "More"
   },
   "today": {
     "title": "Today", "greeting": "Assalamu Alaykum, {{name}}",
@@ -46,7 +46,9 @@
     "title": "Store", "your_inventory": "Your Inventory",
     "mercy_tokens": "Mercy Tokens", "shield_tokens": "Shield Tokens",
     "catalog_title": "Store Catalog", "buy": "Buy", "owned": "Owned",
-    "howItWorks": "Tap Buy → a prefilled message opens in Telegram → send it to complete payment. Items are unlocked after admin confirms."
+    "howItWorks": "Tap Buy → a prefilled message opens in Telegram → send it to complete payment. Items are unlocked after admin confirms.",
+    "orderCreated": "Order created! Send the message to @{{admin}} to complete.",
+    "orderFailed": "Failed to create order. Try again."
   },
   "analytics": {
     "title": "Analytics", "heatmap": "90-Day Activity", "categories": "By Category",
@@ -66,8 +68,12 @@
     "noGroups": "Not in any groups.", "joinGroup": "Join Group",
     "inviteCode": "Invite code (6 chars)", "join": "Join", "leave": "Leave",
     "create": "Create", "namePlaceholder": "Group name", "close": "Close",
-    "invalidCode": "Invalid or full group code.", "copyCode": "Copy invite code",
-    "copied": "Copied!", "owner": "Owner", "member": "Member"
+    "invalidCode": "Invalid or full group code.",
+    "familyFull": "This family circle is full (max 5 members).",
+    "permissionDenied": "Could not join — check your connection and try again.",
+    "copyCode": "Copy invite code",
+    "copied": "Copied!", "owner": "Owner", "member": "Member",
+    "joined": "Joined!", "created": "Created!", "left": "Left group"
   },
   "prayer": {
     "fajr": "Fajr", "sunrise": "Sunrise", "dhuhr": "Dhuhr",
@@ -83,7 +89,9 @@
     "linked": "Linked ✓", "notLinked": "Not linked", "active": "Active", "free": "Free",
     "orderHistory": "Order History", "pending": "pending",
     "fulfilled": "fulfilled", "cancelled": "cancelled", "close": "Close App",
-    "hanafi": "Hanafi", "shafi": "Shafi'i"
+    "hanafi": "Hanafi", "shafi": "Shafi'i",
+    "sickLabel": "Sick", "vacationLabel": "Vacation",
+    "sickModeOn": "Sick mode on", "vacationModeOn": "Vacation mode on (7 days)"
   },
   "common": {
     "save": "Saved", "loading": "Loading…", "cancel": "Cancel",
