@@ -2,7 +2,7 @@
   "nav": {
     "today": "Today", "habits": "Habits", "quests": "Quests", "plan": "Plan",
     "score": "Score", "store": "Store", "analytics": "Analytics",
-    "social": "Social", "profile": "Profile"
+    "social": "Social", "profile": "Profile", "more": "More"
   },
   "today": {
     "title": "Today", "greeting": "Assalamu Alaykum, {{name}}",

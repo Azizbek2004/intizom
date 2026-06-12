@@ -2,7 +2,7 @@
   "nav": {
     "today": "Bugun", "habits": "Odatlar", "quests": "Vazifalar", "plan": "Reja",
     "score": "Natija", "store": "Do'kon", "analytics": "Tahlil",
-    "social": "Ijtimoiy", "profile": "Profil"
+    "social": "Ijtimoiy", "profile": "Profil", "more": "Boshqa"
   },
   "today": {
     "title": "Bugun", "greeting": "Assalamu Alaykum, {{name}}",

@@ -2,7 +2,7 @@
   "nav": {
     "today": "Сегодня", "habits": "Привычки", "quests": "Квесты", "plan": "План",
     "score": "Результат", "store": "Магазин", "analytics": "Аналитика",
-    "social": "Социальное", "profile": "Профиль"
+    "social": "Социальное", "profile": "Профиль", "more": "Ещё"
   },
   "today": {
     "title": "Сегодня", "greeting": "Ассаламу алайкум, {{name}}",
