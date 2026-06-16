@@ -191,6 +191,21 @@ service cloud.firestore {
           && (resource.data.get('type', '') != 'family'
               || request.resource.data.members.size() <= 5)
         )
+        // A member may write ONLY their own challengeMeta.progress slot — never the
+        // challenge type, status, window, or anyone else's progress.
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['challengeMeta'])
+          && request.auth.uid in resource.data.members
+          && resource.data.challengeMeta != null
+          && request.resource.data.challengeMeta.challengeType == resource.data.challengeMeta.challengeType
+          && request.resource.data.challengeMeta.status == resource.data.challengeMeta.status
+          && request.resource.data.challengeMeta.startDate == resource.data.challengeMeta.startDate
+          && request.resource.data.challengeMeta.endDate == resource.data.challengeMeta.endDate
+          && request.resource.data.challengeMeta.get('habitId', null) == resource.data.challengeMeta.get('habitId', null)
+          && request.resource.data.challengeMeta.progress
+               .diff(resource.data.challengeMeta.progress)
+               .affectedKeys().hasOnly([request.auth.uid])
+        )
       );
       allow delete: if isAuth() && resource.data.ownerId == request.auth.uid;
 
@@ -224,6 +239,42 @@ service cloud.firestore {
       allow create: if ownsIncoming();
       allow update: if ownsResource() && ownsIncoming();
       allow delete: if ownsResource();
+    }
+
+    // ── Quest claims (idempotent, create-only) ───────────────────────────
+    // docId = {uid}_{date}_{questId}. Create-only means a duplicate claim is
+    // rejected (no double-pay), and the per-claim reward is capped to the same
+    // limits enforced on the users/economy write.
+    match /questClaims/{claimId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming()
+        && claimId.split('_')[0] == request.auth.uid
+        && request.resource.data.get('niyatAwarded', 0) is number
+        && request.resource.data.get('niyatAwarded', 0) >= 0
+        && request.resource.data.get('niyatAwarded', 0) <= 600
+        && request.resource.data.get('barakaAwarded', 0) is number
+        && request.resource.data.get('barakaAwarded', 0) >= 0
+        && request.resource.data.get('barakaAwarded', 0) <= 5;
+      allow update: if false;
+      allow delete: if ownsResource(); // account-deletion cleanup only
+    }
+
+    // ── Completion award claims (idempotent, create-only) ────────────────
+    // docId = {uid}_{habitId}_{date}. Existence = the economy/stats award for
+    // that habit-day was already paid, so re-toggling a completion can never
+    // re-award. Create-only + per-claim caps mirror questClaims.
+    match /completionClaims/{claimId} {
+      allow read: if ownsResource();
+      allow create: if ownsIncoming()
+        && claimId.split('_')[0] == request.auth.uid
+        && request.resource.data.get('niyatAwarded', 0) is number
+        && request.resource.data.get('niyatAwarded', 0) >= 0
+        && request.resource.data.get('niyatAwarded', 0) <= 2000
+        && request.resource.data.get('barakaAwarded', 0) is number
+        && request.resource.data.get('barakaAwarded', 0) >= 0
+        && request.resource.data.get('barakaAwarded', 0) <= 10;
+      allow update: if false;
+      allow delete: if ownsResource(); // account-deletion cleanup only
     }
   }
 }

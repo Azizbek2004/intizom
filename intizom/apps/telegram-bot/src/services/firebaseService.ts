@@ -1,6 +1,6 @@
 import { db } from '../config/firebase';
 import * as admin from 'firebase-admin';
-import { resolveHabitSchedule, awardForCompletion } from '@intizom/shared-logic';
+import { resolveHabitSchedule, awardForCompletion, completionClaimId } from '@intizom/shared-logic';
 import { User, Habit, HabitCompletion, UserInventory, ConsistencyLog, PendingOrder } from '@intizom/shared-types';
 
 // Shared monthly-rollup schema: monthlyCompletions/{userId}_{YYYY-MM}
@@ -81,44 +81,66 @@ export const firebaseService = {
 
     // Economy award — uses the SAME shared award engine as mobile & web so NP/Baraka
     // are identical regardless of which surface marked the habit complete.
+    //
+    // Idempotency: gated on a per-(user, habit, day) completionClaims doc inside a
+    // transaction. The Admin SDK bypasses security rules, so the create-only guard
+    // is enforced here instead — re-marking the same habit complete never re-pays.
     if (status === 'completed') {
-      const [userSnap, habitSnap] = await Promise.all([
-        db.collection('users').doc(userId).get(),
-        db.collection('habits').doc(habitId).get(),
-      ]);
-      const user = userSnap.data() as User | undefined;
-      const habit = habitSnap.data() as Habit | undefined;
+      const claimRef = db
+        .collection('completionClaims')
+        .doc(completionClaimId(userId, habitId, dateStr));
+      const userRef = db.collection('users').doc(userId);
+      const habitRef = db.collection('habits').doc(habitId);
 
-      const isPrayerAnchored = !!habit?.schedule?.prayerWindow;
-      const reward = awardForCompletion({
-        uid: userId,
-        habitId,
-        targetDateStr: dateStr,
-        userStats: {
-          currentStreak: user?.stats?.currentStreak || 0,
-          bestStreak: user?.stats?.bestStreak || 0,
-          totalCompleted: user?.stats?.totalCompleted || 0,
-        },
-        comboChain: 1, // bot has no combo session — matches web simplification
-        isRamadan: false,
-        isPrayerAnchored,
-        completedWithinPrayerWindow: isPrayerAnchored,
-        habitCategory: habit?.category || 'spiritual',
-      });
+      await db.runTransaction(async (tx) => {
+        const claimSnap = await tx.get(claimRef);
+        if (claimSnap.exists) return; // already rewarded for this habit-day
 
-      await db.collection('users').doc(userId).set(
-        {
-          stats: { totalCompleted: admin.firestore.FieldValue.increment(1) },
-          economy: {
-            niyatPoints: admin.firestore.FieldValue.increment(reward.niyat),
-            seasonNP: admin.firestore.FieldValue.increment(reward.niyat),
-            baraka: admin.firestore.FieldValue.increment(reward.baraka),
-            totalBaraka: admin.firestore.FieldValue.increment(reward.baraka > 0 ? reward.baraka : 0),
-            lastEconomyUpdate: admin.firestore.FieldValue.serverTimestamp(),
+        const [userSnap, habitSnap] = await Promise.all([tx.get(userRef), tx.get(habitRef)]);
+        const user = userSnap.data() as User | undefined;
+        const habit = habitSnap.data() as Habit | undefined;
+
+        const isPrayerAnchored = !!habit?.schedule?.prayerWindow;
+        const reward = awardForCompletion({
+          uid: userId,
+          habitId,
+          targetDateStr: dateStr,
+          userStats: {
+            currentStreak: user?.stats?.currentStreak || 0,
+            bestStreak: user?.stats?.bestStreak || 0,
+            totalCompleted: user?.stats?.totalCompleted || 0,
           },
-        },
-        { merge: true }
-      );
+          comboChain: 1, // bot has no combo session — matches web simplification
+          isRamadan: false,
+          isPrayerAnchored,
+          completedWithinPrayerWindow: isPrayerAnchored,
+          habitCategory: habit?.category || 'spiritual',
+        });
+
+        tx.set(claimRef, {
+          id: claimRef.id,
+          userId,
+          habitId,
+          date: dateStr,
+          niyatAwarded: reward.niyat,
+          barakaAwarded: reward.baraka,
+          claimedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        tx.set(
+          userRef,
+          {
+            stats: { totalCompleted: admin.firestore.FieldValue.increment(1) },
+            economy: {
+              niyatPoints: admin.firestore.FieldValue.increment(reward.niyat),
+              seasonNP: admin.firestore.FieldValue.increment(reward.niyat),
+              baraka: admin.firestore.FieldValue.increment(reward.baraka),
+              totalBaraka: admin.firestore.FieldValue.increment(reward.baraka > 0 ? reward.baraka : 0),
+              lastEconomyUpdate: admin.firestore.FieldValue.serverTimestamp(),
+            },
+          },
+          { merge: true }
+        );
+      });
     }
   },
 

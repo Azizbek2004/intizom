@@ -334,11 +334,51 @@ if (bot) {
 const app = express();
 app.use(express.json());
 
-// CORS for the Mini App auth endpoint only
+// CORS for the Mini App auth endpoint only. Locked to the configured origin(s);
+// never falls back to allow-all. If none are configured we warn and deny
+// cross-origin requests rather than opening the token endpoint to the world.
+const ALLOWED_ORIGINS = new Set(
+  ALLOWED_WEBAPP_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
+);
+if (ALLOWED_ORIGINS.size === 0) {
+  console.warn('[CORS] ALLOWED_WEBAPP_ORIGIN/WEBAPP_URL not set — /auth/telegram will reject cross-origin requests.');
+}
 const webAppCors = cors({
-  origin: ALLOWED_WEBAPP_ORIGIN || true,
+  origin: (origin, cb) => {
+    // Same-origin / server-to-server requests have no Origin header — allow those.
+    if (!origin || ALLOWED_ORIGINS.has(origin)) return cb(null, true);
+    cb(new Error('Origin not allowed'));
+  },
   methods: ['POST', 'OPTIONS'],
 });
+
+// Lightweight in-memory fixed-window rate limiter (no extra dependency, so the
+// fragile workspace install is untouched). Keyed by client IP. Single-instance
+// only — revisit if the bot is scaled horizontally.
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (req: express.Request, res: express.Response, next: express.NextFunction): void => {
+    const now = Date.now();
+    const key = (req.ip || req.socket.remoteAddress || 'unknown').toString();
+    const entry = hits.get(key);
+    if (!entry || now > entry.resetAt) {
+      hits.set(key, { count: 1, resetAt: now + windowMs });
+    } else if (entry.count >= maxRequests) {
+      res.status(429).json({ error: 'Too many requests' });
+      return;
+    } else {
+      entry.count += 1;
+    }
+    // Opportunistic cleanup so the map can't grow unbounded.
+    if (hits.size > 5000) {
+      for (const [k, v] of hits) if (now > v.resetAt) hits.delete(k);
+    }
+    next();
+  };
+}
+
+// 20 auth attempts per IP per minute is far above legitimate use.
+const authRateLimit = createRateLimiter(20, 60_000);
 
 // Health check
 app.get('/health', (_req, res) => {
@@ -368,7 +408,7 @@ app.post('/webhook', async (req, res) => {
  *   or 409 { error: 'NOT_LINKED' } if user hasn't linked their account
  */
 app.options('/auth/telegram', webAppCors, (_req, res) => res.sendStatus(204));
-app.post('/auth/telegram', webAppCors, async (req, res) => {
+app.post('/auth/telegram', webAppCors, authRateLimit, async (req, res) => {
   const { initData } = req.body as { initData?: string };
 
   if (!initData) {

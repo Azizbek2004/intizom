@@ -3,6 +3,14 @@
  * Preserves Date objects and Firestore Timestamp-like objects ({ seconds, nanoseconds })
  * including the epoch (seconds === 0). Does NOT convert undefined to null.
  */
+/**
+ * Stable composite id for an idempotent habit-completion award claim.
+ * One award per (user, habit, day), shared by web + bot so neither double-pays.
+ */
+export function completionClaimId(uid: string, habitId: string, dateStr: string): string {
+  return `${uid}_${habitId}_${dateStr}`;
+}
+
 export function sanitizeForFirestore<T>(obj: T): T {
   if (obj === null || typeof obj !== 'object' || obj instanceof Date) {
     return obj;

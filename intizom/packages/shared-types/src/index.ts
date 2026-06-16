@@ -66,6 +66,8 @@ export interface User {
     baraka: number;
     totalBaraka: number;
     lastEconomyUpdate?: FirestoreTimestamp;
+    /** Active season id when seasonNP was last updated; drives season rollover. */
+    seasonId?: string | null;
   };
 }
 
@@ -125,6 +127,8 @@ export interface UserInventory {
   userId: string;
   mercyTokens: number;
   shieldTokens: number;
+  /** Bot-only paid feature grants (Admin SDK). Clients may never write this. */
+  unlockedFeatures: string[];
   lastTokenRefresh: FirestoreTimestamp;
 }
 
@@ -164,6 +168,43 @@ export interface GroupActivity {
   expectedCount: number;
   score: number;
   updatedAt: FirestoreTimestamp;
+}
+
+/** Public, minimal mirror of a user's display identity for group leaderboards. */
+export interface PublicProfile {
+  uid: string;
+  name: string;
+  rankId: string;
+  rankEmoji: string;
+  seasonNP: number;
+  updatedAt: FirestoreTimestamp;
+}
+
+/**
+ * Idempotent record that a habit completion was rewarded (docId =
+ * `${uid}_${habitId}_${date}`). Its existence means the economy/stats award for
+ * that habit-day was already paid, so re-marking the same habit complete (e.g.
+ * un-toggling and re-toggling) can never double-pay.
+ */
+export interface CompletionClaim {
+  id: string;
+  userId: string;
+  habitId: string;
+  date: string; // YYYY-MM-DD
+  niyatAwarded: number;
+  barakaAwarded: number;
+  claimedAt: FirestoreTimestamp;
+}
+
+/** Idempotent record of a claimed daily quest (docId = `${uid}_${date}_${questId}`). */
+export interface QuestClaim {
+  id: string;
+  userId: string;
+  date: string; // YYYY-MM-DD
+  questId: string;
+  niyatAwarded: number;
+  barakaAwarded: number;
+  claimedAt: FirestoreTimestamp;
 }
 
 export interface Purchase {

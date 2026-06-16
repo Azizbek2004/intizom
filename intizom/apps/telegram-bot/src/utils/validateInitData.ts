@@ -1,4 +1,4 @@
-import { createHmac } from 'crypto';
+import { createHmac, timingSafeEqual } from 'crypto';
 
 export interface TelegramWebAppUser {
   id: number;
@@ -47,7 +47,10 @@ export function validateInitData(initData: string, botToken: string): Validation
   // expected_hash = hex(HMAC-SHA256(secret_key, data_check_string))
   const expectedHash = createHmac('sha256', secretKey).update(dataCheckString).digest('hex');
 
-  if (expectedHash !== hash) {
+  // Constant-time comparison to avoid leaking the hash via response timing.
+  const expectedBuf = Buffer.from(expectedHash, 'hex');
+  const actualBuf = Buffer.from(hash, 'hex');
+  if (expectedBuf.length !== actualBuf.length || !timingSafeEqual(expectedBuf, actualBuf)) {
     return { valid: false, error: 'Hash mismatch — data tampered' };
   }
 
@@ -58,9 +61,16 @@ export function validateInitData(initData: string, botToken: string): Validation
     return { valid: false, error: `initData expired (${ageSeconds}s old)` };
   }
 
-  // Parse user
+  // Parse user — a malformed `user` field must not throw an unhandled 500.
+  let user: TelegramWebAppUser | undefined;
   const userStr = params.get('user');
-  const user: TelegramWebAppUser | undefined = userStr ? JSON.parse(userStr) : undefined;
+  if (userStr) {
+    try {
+      user = JSON.parse(userStr) as TelegramWebAppUser;
+    } catch {
+      return { valid: false, error: 'Invalid user payload' };
+    }
+  }
 
   return { valid: true, user };
 }

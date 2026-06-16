@@ -1,17 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import {
   doc, collection, query, where, onSnapshot, getDoc,
   setDoc, updateDoc, deleteDoc, addDoc, deleteField, increment, serverTimestamp,
-  arrayUnion, arrayRemove,
+  arrayUnion, arrayRemove, documentId,
 } from 'firebase/firestore';
 import type { User as FirebaseAuthUser } from 'firebase/auth';
 import { db } from '../lib/firebase';
-import { awardForCompletion, generateInviteCode } from '@intizom/shared-logic';
+import {
+  awardForCompletion, generateInviteCode, getRankFromNP,
+  weekStartKey, computeWeekScore, questClaimId, completionClaimId, deriveChallengeProgress,
+  computeSeasonRollover, activeSeasonId,
+} from '@intizom/shared-logic';
 import {
   Habit, HabitCompletion, User, ConsistencyLog, UserInventory,
-  PlanEvent, Group, GroupType, GroupInvite,
+  PlanEvent, Group, GroupType, GroupInvite, PublicProfile, QuestClaim,
+  GroupActivity, ChallengeMeta, PendingOrder,
 } from '@intizom/shared-types';
 import { cacheGet, cacheSet } from '../lib/localCache';
+import { logError } from '../lib/log';
 
 function pad(n: number) { return n.toString().padStart(2, '0'); }
 function dateKey(d: Date) { return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
@@ -80,6 +86,48 @@ export function useUserProfile(uid: string) {
     );
   }, [uid]);
   return profile;
+}
+
+/**
+ * Resets seasonNP at season boundaries (client-side; Spark plan has no Functions).
+ * On the first load after a season changes, seasonNP resets to 0 and a small
+ * end-of-season Baraka bonus (≤5, within rules caps) is awarded. The first time a
+ * user is seen we only stamp the current season id — no reset, no bonus — so
+ * existing accounts aren't wiped. Runs at most once per mount.
+ */
+export function useSeasonRollover(uid: string, profile: User | null): void {
+  const ranRef = useRef(false);
+  useEffect(() => {
+    if (!profile || ranRef.current) return;
+    const currentSeasonId = activeSeasonId(new Date(), false);
+    const lastSeasonId = profile.economy?.seasonId ?? null;
+
+    // First-time adoption: stamp the season without resetting accumulated NP.
+    if (lastSeasonId === null) {
+      if (currentSeasonId !== null) {
+        ranRef.current = true;
+        void updateDoc(doc(db, 'users', uid), { 'economy.seasonId': currentSeasonId })
+          .catch((err) => logError('seasonRollover.adopt', err));
+      }
+      return;
+    }
+
+    const result = computeSeasonRollover({
+      seasonNP: profile.economy?.seasonNP ?? 0,
+      lastSeasonId,
+      currentSeasonId,
+    });
+    if (!result.due) return;
+
+    ranRef.current = true;
+    void updateDoc(doc(db, 'users', uid), {
+      'economy.seasonNP': result.newSeasonNP,
+      'economy.seasonId': result.nextSeasonId,
+      'economy.baraka': increment(result.barakaBonus),
+      'economy.totalBaraka': increment(result.barakaBonus),
+      'economy.lastEconomyUpdate': serverTimestamp(),
+    }).catch((err) => logError('seasonRollover', err));
+  }, [uid, profile?.economy?.seasonNP, profile?.economy?.seasonId]);
 }
 
 export function useTodayHabits(uid: string) {
@@ -156,6 +204,14 @@ export async function setCompletionStatus(
   await setDoc(docRef, { userId: uid, days: { [dateStr]: { [habitId]: completion } } }, { merge: true });
 
   if (status === 'completed') {
+    // Idempotency gate: one award per (uid, habit, day). The claim doc is
+    // create-only at the rules layer, so re-toggling a completion can never
+    // re-award NP/Baraka or re-increment totalCompleted. Mirrors claimQuest.
+    const claimId = completionClaimId(uid, habitId, dateStr);
+    const claimRef = doc(db, 'completionClaims', claimId);
+    const claimSnap = await getDoc(claimRef);
+    if (claimSnap.exists()) return; // already rewarded today
+
     // Web has no combo session; inputs mirror the bot so NP/Baraka match across surfaces.
     const isPrayerAnchored = !!habit.schedule?.prayerWindow;
     const reward = awardForCompletion({
@@ -174,6 +230,15 @@ export async function setCompletionStatus(
       habitCategory: habit.category || 'spiritual',
     });
 
+    await setDoc(claimRef, {
+      id: claimId,
+      userId: uid,
+      habitId,
+      date: dateStr,
+      niyatAwarded: reward.niyat,
+      barakaAwarded: reward.baraka,
+      claimedAt: serverTimestamp(),
+    });
     await updateDoc(doc(db, 'users', uid), {
       'economy.niyatPoints': increment(reward.niyat),
       'economy.seasonNP': increment(reward.niyat),
@@ -195,10 +260,10 @@ export function useConsistencyLogs(uid: string) {
 }
 
 export function useInventory(uid: string) {
-  const [inv, setInv] = useState<(UserInventory & { unlockedFeatures: string[] }) | null>(null);
+  const [inv, setInv] = useState<UserInventory | null>(null);
   useEffect(() => {
     return onSnapshot(doc(db, 'userInventory', uid), (snap) => {
-      if (snap.exists()) setInv(snap.data() as any);
+      if (snap.exists()) setInv(snap.data() as UserInventory);
     });
   }, [uid]);
   return inv;
@@ -233,7 +298,7 @@ export async function createEvent(
 }
 
 export async function updateEvent(eventId: string, partial: Partial<PlanEvent>): Promise<void> {
-  await updateDoc(doc(db, 'events', eventId), partial as any);
+  await updateDoc(doc(db, 'events', eventId), partial as Record<string, unknown>);
 }
 
 export async function deleteEvent(eventId: string): Promise<void> {
@@ -241,7 +306,7 @@ export async function deleteEvent(eventId: string): Promise<void> {
 }
 
 export async function updateUserProfile(uid: string, partial: Partial<User>): Promise<void> {
-  await updateDoc(doc(db, 'users', uid), partial as any);
+  await updateDoc(doc(db, 'users', uid), partial as Record<string, unknown>);
 }
 
 export async function setSickMode(uid: string, days: number): Promise<void> {
@@ -267,13 +332,13 @@ export async function clearSpecialModes(uid: string): Promise<void> {
 }
 
 export function usePendingOrders(uid: string) {
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<PendingOrder[]>([]);
   useEffect(() => {
     const q = query(collection(db, 'pendingOrders'), where('userId', '==', uid));
     return onSnapshot(q, (snap) => {
       const list = snap.docs
-        .map((d) => d.data())
-        .sort((a: any, b: any) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+        .map((d) => d.data() as PendingOrder)
+        .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
       setOrders(list);
     });
   }, [uid]);
@@ -282,11 +347,31 @@ export function usePendingOrders(uid: string) {
 
 // ─── Analytics ────────────────────────────────────────────────────────────────
 
-/** Streams all completion records for a user across all monthly rollup docs. */
-export function useAllCompletions(uid: string): HabitCompletion[] {
+/** The {uid}_{YYYY-MM} rollup doc ids for the trailing `months` window (incl. current). */
+function recentMonthDocIds(uid: string, months: number): string[] {
+  const ids: string[] = [];
+  const d = new Date();
+  d.setDate(1); // avoid month-length rollover when stepping back
+  for (let i = 0; i < months; i++) {
+    ids.push(`${uid}_${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+    d.setMonth(d.getMonth() - 1);
+  }
+  return ids;
+}
+
+/**
+ * Streams completion records for a user across the trailing `months` monthly
+ * rollup docs (default 12). Reads are bounded by document id rather than an
+ * unbounded `userId ==` scan, so cost stays flat as account history grows.
+ * Firestore caps an `in` query at 30 ids, so `months` must be ≤ 30.
+ */
+export function useAllCompletions(uid: string, months = 12): HabitCompletion[] {
   const [completions, setCompletions] = useState<HabitCompletion[]>([]);
+  const monthIds = useMemo(() => recentMonthDocIds(uid, Math.min(months, 30)), [uid, months]);
+  const idsKey = monthIds.join(',');
   useEffect(() => {
-    const q = query(collection(db, 'monthlyCompletions'), where('userId', '==', uid));
+    if (monthIds.length === 0) { setCompletions([]); return; }
+    const q = query(collection(db, 'monthlyCompletions'), where(documentId(), 'in', monthIds));
     return onSnapshot(q, (snap) => {
       const flat: HabitCompletion[] = [];
       snap.docs.forEach((d) => {
@@ -297,7 +382,8 @@ export function useAllCompletions(uid: string): HabitCompletion[] {
       });
       setCompletions(flat);
     });
-  }, [uid]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idsKey]);
   return completions;
 }
 
@@ -389,4 +475,257 @@ export async function writePendingOrder(
     createdAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 },
     fulfilledAt: null, fulfilledBy: null,
   });
+}
+
+// ─── Public profiles (leaderboard display) ───────────────────────────────────
+
+/** Mirror the user's display name + rank into a public doc others can read. */
+export async function syncPublicProfile(
+  uid: string,
+  name: string,
+  rankId: string,
+  rankEmoji: string,
+  seasonNP: number
+): Promise<void> {
+  await setDoc(
+    doc(db, 'publicProfiles', uid),
+    {
+      uid,
+      name: (name || '—').slice(0, 60),
+      rankId,
+      rankEmoji,
+      seasonNP,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+/** Streams the public profiles for a set of uids (chunked by Firestore's `in` cap of 30). */
+export function usePublicProfiles(uids: string[]): Record<string, PublicProfile> {
+  const [profiles, setProfiles] = useState<Record<string, PublicProfile>>({});
+  const key = uids.slice().sort().join(',');
+  useEffect(() => {
+    if (uids.length === 0) { setProfiles({}); return; }
+    const chunks: string[][] = [];
+    for (let i = 0; i < uids.length; i += 30) chunks.push(uids.slice(i, i + 30));
+    const unsubs = chunks.map((chunk) => {
+      const q = query(collection(db, 'publicProfiles'), where('uid', 'in', chunk));
+      return onSnapshot(
+        q,
+        (snap) => {
+          setProfiles((prev) => {
+            const next = { ...prev };
+            snap.docs.forEach((d) => { next[d.id] = d.data() as PublicProfile; });
+            return next;
+          });
+        },
+        (err) => logError('usePublicProfiles', err)
+      );
+    });
+    return () => unsubs.forEach((u) => u());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return profiles;
+}
+
+// ─── Quests (deterministic daily + idempotent claim) ─────────────────────────
+
+/** Streams the set of quest ids the user has already claimed today. */
+export function useClaimedQuests(uid: string, dateStr: string): Set<string> {
+  const [claimed, setClaimed] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const q = query(
+      collection(db, 'questClaims'),
+      where('userId', '==', uid),
+      where('date', '==', dateStr)
+    );
+    return onSnapshot(
+      q,
+      (snap) => setClaimed(new Set(snap.docs.map((d) => (d.data() as QuestClaim).questId))),
+      (err) => logError('useClaimedQuests', err)
+    );
+  }, [uid, dateStr]);
+  return claimed;
+}
+
+/**
+ * Claim a completed quest. Idempotent: the claim doc id is `${uid}_${date}_${questId}`,
+ * and `create` rules reject overwrites, so a double-tap can never double-pay.
+ */
+export async function claimQuest(
+  uid: string,
+  dateStr: string,
+  questId: string,
+  niyatReward: number,
+  barakaReward: number
+): Promise<boolean> {
+  const claimId = questClaimId(uid, dateStr, questId);
+  const ref = doc(db, 'questClaims', claimId);
+  const existing = await getDoc(ref);
+  if (existing.exists()) return false; // already claimed
+
+  await setDoc(ref, {
+    id: claimId,
+    userId: uid,
+    date: dateStr,
+    questId,
+    niyatAwarded: niyatReward,
+    barakaAwarded: barakaReward,
+    claimedAt: serverTimestamp(),
+  });
+  await updateDoc(doc(db, 'users', uid), {
+    'economy.niyatPoints': increment(niyatReward),
+    'economy.seasonNP': increment(niyatReward),
+    'economy.baraka': increment(barakaReward),
+    'economy.totalBaraka': increment(barakaReward > 0 ? barakaReward : 0),
+    'economy.lastEconomyUpdate': serverTimestamp(),
+  });
+  return true;
+}
+
+// ─── Group activity / leaderboards ───────────────────────────────────────────
+
+/**
+ * Upsert the current user's weekly activity row for a group. One doc per
+ * group+user+week. Rules enforce userId == auth.uid.
+ */
+export async function upsertGroupActivity(
+  groupId: string,
+  uid: string,
+  weekStartDate: string,
+  completedCount: number,
+  expectedCount: number,
+  score: number
+): Promise<void> {
+  const activityId = `${groupId}_${uid}_${weekStartDate}`;
+  await setDoc(
+    doc(db, 'groups', groupId, 'groupActivity', activityId),
+    {
+      id: activityId,
+      groupId,
+      userId: uid,
+      weekStartDate,
+      completedCount,
+      expectedCount,
+      score,
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+/** Streams all members' activity rows for a group + week. */
+export function useGroupActivity(groupId: string | null, weekStartDate: string): GroupActivity[] {
+  const [rows, setRows] = useState<GroupActivity[]>([]);
+  useEffect(() => {
+    if (!groupId) { setRows([]); return; }
+    const q = query(
+      collection(db, 'groups', groupId, 'groupActivity'),
+      where('weekStartDate', '==', weekStartDate)
+    );
+    return onSnapshot(
+      q,
+      (snap) => setRows(snap.docs.map((d) => d.data() as GroupActivity)),
+      (err) => logError('useGroupActivity', err)
+    );
+  }, [groupId, weekStartDate]);
+  return rows;
+}
+
+// ─── Challenges (on the Group doc's challengeMeta) ───────────────────────────
+
+/** Start a challenge on a group (owner only, enforced by rules + ownerId check). */
+export async function startChallenge(
+  groupId: string,
+  challengeType: ChallengeMeta['challengeType'],
+  durationDays: number,
+  habitId: string | null,
+  memberIds: string[]
+): Promise<void> {
+  const now = Date.now();
+  const end = now + durationDays * 24 * 60 * 60 * 1000;
+  const progress: Record<string, number> = {};
+  memberIds.forEach((m) => { progress[m] = 0; });
+  const challengeMeta: ChallengeMeta = {
+    challengeType,
+    habitId: habitId || null,
+    startDate: { seconds: Math.floor(now / 1000), nanoseconds: 0 },
+    endDate: { seconds: Math.floor(end / 1000), nanoseconds: 0 },
+    status: 'active',
+    progress,
+  };
+  await updateDoc(doc(db, 'groups', groupId), { challengeMeta });
+}
+
+/** Update only the current user's slot in a challenge's progress map. */
+export async function updateMyChallengeProgress(
+  groupId: string,
+  uid: string,
+  value: number
+): Promise<void> {
+  await updateDoc(doc(db, 'groups', groupId), {
+    [`challengeMeta.progress.${uid}`]: value,
+  });
+}
+
+/**
+ * Derive and push the current user's progress into every group whose challenge is
+ * active, writing only their own self-slot (and only when the value changed, to
+ * avoid redundant writes). Called after a completion is recorded.
+ */
+export async function syncChallengeProgress(params: {
+  uid: string;
+  groups: Group[];
+  completions: HabitCompletion[];
+  perfectDayStreak: number;
+  windowDates: string[];
+}): Promise<void> {
+  await Promise.all(
+    params.groups.map(async (g) => {
+      const meta = g.challengeMeta;
+      if (!meta || meta.status !== 'active') return;
+      const value = deriveChallengeProgress({
+        challengeType: meta.challengeType,
+        habitId: meta.habitId ?? null,
+        completions: params.completions.map((c) => ({
+          habitId: c.habitId,
+          date: c.date,
+          status: c.status,
+        })),
+        windowDates: params.windowDates,
+        perfectDayStreak: params.perfectDayStreak,
+      });
+      const current = meta.progress?.[params.uid] ?? 0;
+      if (value !== current) {
+        await updateMyChallengeProgress(g.id, params.uid, value);
+      }
+    })
+  );
+}
+
+// ─── Social progress sync (call after stats recompute) ───────────────────────
+//
+// Pushes the user's public profile (name + rank) and their weekly activity row
+// into every group they belong to. Safe to call on app load / after completion;
+// all writes are owner-scoped and bounded by rules.
+
+export async function syncSocialProgress(params: {
+  uid: string;
+  name: string;
+  seasonNP: number;
+  groups: Group[];
+  weekCompleted: number;
+  weekExpected: number;
+}): Promise<void> {
+  const rank = getRankFromNP(params.seasonNP);
+  await syncPublicProfile(params.uid, params.name, rank.id, rank.emoji, params.seasonNP);
+
+  const weekStart = weekStartKey(new Date());
+  const score = computeWeekScore(params.weekCompleted, params.weekExpected);
+  await Promise.all(
+    params.groups.map((g) =>
+      upsertGroupActivity(g.id, params.uid, weekStart, params.weekCompleted, params.weekExpected, score)
+    )
+  );
 }
